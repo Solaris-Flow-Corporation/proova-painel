@@ -34,7 +34,6 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { useAuth, useFirestore, useUser, useCollection, useDoc } from '@/firebase';
 import { logoutPanel } from '@/lib/session-client';
-import { SITE_URL } from '@/lib/site';
 import { collection, query, doc, serverTimestamp, where, orderBy, limit, updateDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -194,12 +193,7 @@ export default function AdminPage() {
 
       <main className="container mx-auto p-4 md:p-6 space-y-8 flex-1 max-w-7xl overflow-x-hidden pt-24 md:pt-32">
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <Link href={`${SITE_URL}/dash`}>
-              <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-primary transition-colors h-8 px-0 font-bold uppercase tracking-widest text-[10px]">
-                <ArrowLeft className="w-4 h-4" /> Voltar ao Dashboard
-              </Button>
-            </Link>
+          <div className="flex items-center justify-end gap-3">
             <Link href={`/growth`}>
               <Button size="sm" className="rounded-xl h-9 font-black uppercase tracking-widest text-[10px] gap-2">Growth & MRR</Button>
             </Link>
