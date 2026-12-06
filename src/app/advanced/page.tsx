@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { PainelHeader } from '@/components/painel-header';
 import { PageSkeleton } from '@/components/page-skeleton';
 
 export default function AdvancedAdminPage() {
@@ -100,29 +101,10 @@ export default function AdvancedAdminPage() {
 
   return (
     <div className="min-h-screen bg-muted/30 font-body text-foreground flex flex-col">
-      <header className="bg-background border-b h-20 md:h-28 flex items-center px-2 md:px-4 sticky top-0 z-[60] shadow-sm backdrop-blur-md bg-background/95">
-        <div className="flex items-center">
-          <Link href="/" className="flex items-center group -ml-2 md:-ml-4">
-            <div className="relative w-[200px] h-[65px] md:w-[320px] md:h-[105px] transition-transform group-hover:scale-105">
-              <Image src="/logo-proova-white-mode.gif" alt="Logo" fill className="object-contain object-left dark:hidden" priority unoptimized />
-              <Image src="/logo-proova-dark-mode.gif" alt="Logo" fill className="object-contain object-left hidden dark:block" priority unoptimized />
-            </div>
-          </Link>
-        </div>
-        <div className="ml-auto flex items-center gap-4">
-          <Badge variant="secondary" className="hidden sm:flex items-center gap-1.5 h-7 font-black text-[10px] uppercase tracking-widest bg-primary/10 text-primary border-none">
-            <Shield className="w-3 h-3" /> Root Admin
-          </Badge>
-        </div>
-      </header>
+      <PainelHeader />
 
       <main className="container mx-auto p-4 md:p-6 space-y-8 flex-1 max-w-5xl">
         <div className="flex flex-col gap-6">
-          <Link href="/">
-            <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-primary transition-colors h-8 px-0 font-bold uppercase tracking-widest text-[10px]">
-              <ArrowLeft className="w-4 h-4" /> Voltar ao Painel Admin
-            </Button>
-          </Link>
           <header className="space-y-1">
             <h1 className="text-2xl md:text-3xl font-bold font-headline tracking-tight">Gestão de Avisos</h1>
             <p className="text-muted-foreground text-sm font-medium">Crie notificações globais para todos os usuários da plataforma.</p>

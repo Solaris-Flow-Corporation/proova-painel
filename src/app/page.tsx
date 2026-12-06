@@ -45,6 +45,7 @@ import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PainelHeader } from '@/components/painel-header';
 import { PageSkeleton } from '@/components/page-skeleton';
 
 export default function AdminPage() {
@@ -57,6 +58,16 @@ export default function AdminPage() {
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
   
+  const [tab, setTab] = useState('leads');
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.replace('#', '');
+      setTab(['leads', 'payments', 'refunds', 'actions'].includes(h) ? h : 'leads');
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
   const [isAdminVerified, setIsAdminVerified] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isDetailOpen, setIsUserDetailOpen] = useState(false);
@@ -175,29 +186,10 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-muted/30 font-body text-foreground overflow-x-hidden flex flex-col">
-      <header className="bg-background border-b h-20 md:h-28 flex items-center px-2 md:px-4 fixed top-0 w-full z-40 shadow-sm backdrop-blur-md bg-background/95">
-        <div className="flex items-center">
-          <Link href="/" className="flex items-center group -ml-2 md:-ml-4">
-            <div className="relative w-[200px] h-[65px] md:w-[320px] md:h-[105px]">
-              <Image src="/logo-proova-white-mode.gif" alt="Logo" fill className="object-contain object-left dark:hidden" priority unoptimized />
-              <Image src="/logo-proova-dark-mode.gif" alt="Logo" fill className="object-contain object-left hidden dark:block" priority unoptimized />
-            </div>
-          </Link>
-        </div>
-        <div className="ml-auto flex items-center gap-2 md:gap-4">
-          <Badge variant="secondary" className="hidden sm:flex items-center gap-1.5 h-7"><BadgeCheck className="w-3 h-3" /> Admin</Badge>
-          <ThemeToggle />
-          <Button variant="ghost" size="icon" onClick={() => logoutPanel(auth)}><LogOut className="w-5 h-5 text-destructive" /></Button>
-        </div>
-      </header>
+      <PainelHeader sticky={false} />
 
       <main className="container mx-auto p-4 md:p-6 space-y-8 flex-1 max-w-7xl overflow-x-hidden pt-24 md:pt-32">
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-end gap-3">
-            <Link href={`/growth`}>
-              <Button size="sm" className="rounded-xl h-9 font-black uppercase tracking-widest text-[10px] gap-2">Growth & MRR</Button>
-            </Link>
-          </div>
           
           <div className="grid gap-6 md:grid-cols-3">
              <Card className="rounded-2xl border-none shadow-sm">
@@ -226,7 +218,7 @@ export default function AdminPage() {
              </Card>
           </div>
 
-          <Tabs defaultValue="leads" className="w-full">
+          <Tabs value={tab} onValueChange={(v) => { setTab(v); history.replaceState(null, '', v === 'leads' ? '/' : `/#${v}`); }} className="w-full">
             <TabsList className="bg-background border rounded-xl h-12 p-1 gap-1 w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <TabsTrigger value="leads" className="rounded-lg text-[10px] font-black uppercase tracking-widest shrink-0 flex-1 px-4">Usuários</TabsTrigger>
               <TabsTrigger value="payments" className="rounded-lg text-[10px] font-black uppercase tracking-widest shrink-0 flex-1 px-4">Pagamentos</TabsTrigger>
