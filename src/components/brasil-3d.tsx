@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { ESTADOS, MAPA_H, MAPA_W } from '@/lib/brasil-estados';
 
 const PROFUNDIDADE = 16; // espessura da "fatia" do mapa, em px
@@ -29,15 +29,76 @@ export function Brasil3D({ className = '' }: { className?: string }) {
   // Destaque do estado: o mouse passa por cima (PC) ou o dedo toca (celular); tocar de novo desfaz.
   const [ativo, setAtivo] = useState<string | null>(null);
   const atual = ESTADOS.find((e) => e.uf === ativo);
+  // Giro: arrastar (dedo ou mouse) gira o mapa; antes do primeiro toque ele balança sozinho, devagar.
+  const palco = useRef<HTMLDivElement>(null);
+  const g = useRef({ rx: 42, rz: -14, vel: 0, auto: true, down: false, arrastando: false, moveu: false, sx: 0, sy: 0, lx: 0, ly: 0 });
+  const aplicar = () => {
+    if (palco.current) palco.current.style.transform = `rotateX(${g.current.rx}deg) rotateZ(${g.current.rz}deg) scale(1.1)`;
+  };
+  useEffect(() => {
+    aplicar();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    const loop = (t: number) => {
+      const s = g.current;
+      if (s.auto) {
+        s.rz = -14 + 8 * Math.sin(t / 2600);
+        s.rx = 42 + 3 * Math.sin(t / 3300 + 1);
+        aplicar();
+      } else if (!s.down && Math.abs(s.vel) > 0.02) {
+        s.rz = Math.max(-75, Math.min(45, s.rz + s.vel));
+        s.vel *= 0.92; // inércia depois de soltar
+        aplicar();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const aoApertar = (e: RPointerEvent<HTMLDivElement>) => {
+    const s = g.current;
+    s.down = true; s.arrastando = false; s.moveu = false; s.vel = 0;
+    s.sx = s.lx = e.clientX; s.sy = s.ly = e.clientY;
+  };
+  const aoMover = (e: RPointerEvent<HTMLDivElement>) => {
+    const s = g.current;
+    if (!s.down) return;
+    if (!s.arrastando) {
+      if (Math.hypot(e.clientX - s.sx, e.clientY - s.sy) < 6) return;
+      s.arrastando = true; s.moveu = true; s.auto = false;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    const dx = e.clientX - s.lx;
+    s.vel = dx * 0.3;
+    s.rz = Math.max(-75, Math.min(45, s.rz + dx * 0.3));
+    if (e.pointerType === 'mouse') s.rx = Math.max(20, Math.min(70, s.rx - (e.clientY - s.ly) * 0.3));
+    s.lx = e.clientX; s.ly = e.clientY;
+    aplicar();
+  };
+  const aoSoltar = (e: RPointerEvent<HTMLDivElement>) => {
+    const s = g.current;
+    s.down = false;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    setTimeout(() => { s.moveu = false; }, 0);
+  };
   const viewBox = `0 0 ${MAPA_W} ${MAPA_H}`;
   const camada = 'absolute inset-0 h-full w-full pointer-events-none';
   return (
-    <div className={`brasil3d-cena ${className}`} role="img" aria-label="Mapa do Brasil em 3D, dividido por estados">
+    <div
+      className={`brasil3d-cena ${className}`}
+      role="img"
+      aria-label="Mapa do Brasil em 3D, dividido por estados"
+      onPointerDown={aoApertar}
+      onPointerMove={aoMover}
+      onPointerUp={aoSoltar}
+      onPointerCancel={aoSoltar}
+      onClickCapture={(e) => { if (g.current.moveu) { e.stopPropagation(); e.preventDefault(); } }}
+    >
       {/* forma única reaproveitada pelas camadas da lateral */}
       <svg width="0" height="0" className="absolute" aria-hidden>
         <defs><path id="brasil-forma" d={TODOS} /></defs>
       </svg>
-      <div className="brasil3d-palco">
+      <div ref={palco} className="brasil3d-palco">
         {/* brilho no chão */}
         <div className="absolute inset-[6%] rounded-full bg-primary/40 blur-3xl" style={{ transform: `translateZ(${-PROFUNDIDADE - 6}px)` }} />
         {/* lateral */}
@@ -96,7 +157,7 @@ export function Brasil3D({ className = '' }: { className?: string }) {
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-9 items-end justify-center">
         <span className={`rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-bold text-white backdrop-blur transition-opacity ${atual ? 'opacity-100' : 'opacity-70'}`}>
-          {atual ? `${atual.nome} · ${atual.uf}` : 'Toque em um estado'}
+          {atual ? `${atual.nome} · ${atual.uf}` : 'Arraste para girar · toque num estado'}
         </span>
       </div>
     </div>

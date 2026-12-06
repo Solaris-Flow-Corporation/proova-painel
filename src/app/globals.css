@@ -122,13 +122,12 @@
 @media (prefers-reduced-motion: reduce) { .login-ring, .login-twinkle, .login-arc, .login-rise { animation: none; } }
 
 /* Mapa 3D do login */
-.brasil3d-cena { perspective: 1100px; perspective-origin: 50% 40%; }
-.brasil3d-palco { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(42deg) rotateZ(-14deg) scale(1.1); animation: brasil3d-sway 16s ease-in-out infinite alternate; }
-@keyframes brasil3d-sway { from { transform: rotateX(44deg) rotateZ(-20deg) scale(1.1); } to { transform: rotateX(38deg) rotateZ(-8deg) scale(1.1); } }
+.brasil3d-cena { perspective: 1100px; perspective-origin: 50% 40%; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.brasil3d-cena:active { cursor: grabbing; }
+.brasil3d-palco { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(42deg) rotateZ(-14deg) scale(1.1); will-change: transform; }
 .brasil3d-uf { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .brasil3d-uf path:first-child { transition: filter .2s; }
 .brasil3d-uf.is-ativo path:first-child { filter: brightness(1.4) saturate(1.15); stroke: #fff; stroke-width: 1.6; }
-@media (prefers-reduced-motion: reduce) { .brasil3d-palco { animation: none; } }
 
 /* Sem zoom por pinça ou toque duplo */
 html, body { touch-action: pan-x pan-y; }
