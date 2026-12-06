@@ -5,8 +5,13 @@ import { ESTADOS, MAPA_H, MAPA_W } from '@/lib/brasil-estados';
 
 const PROFUNDIDADE = 16; // espessura da "fatia" do mapa, em px
 const CAMADAS = 14;
-// Estados pequenos demais para caber a sigla (o nome aparece ao passar o mouse).
-const SEM_SIGLA = new Set(['DF', 'SE', 'AL', 'RN', 'PB', 'ES', 'RJ']);
+// Estados pequenos: a sigla sai com uma linha de chamada para fora do contorno (x, y da sigla e lado).
+const CHAMADAS: Record<string, { x: number; y: number; lado: 'd' | 'e' }> = {
+  RN: { x: 514, y: 151, lado: 'd' }, PB: { x: 514, y: 168, lado: 'd' }, PE: { x: 514, y: 185, lado: 'd' },
+  AL: { x: 514, y: 201, lado: 'd' }, SE: { x: 514, y: 217, lado: 'd' },
+  ES: { x: 450, y: 331, lado: 'd' }, RJ: { x: 434, y: 370, lado: 'd' },
+  DF: { x: 316, y: 294, lado: 'e' },
+};
 const TODOS = ESTADOS.map((e) => e.d).join('');
 
 /** Variação de tom por estado (sempre a mesma), para a divisão entre eles ficar nítida. */
@@ -66,11 +71,27 @@ export function Brasil3D({ className = '' }: { className?: string }) {
               <path d={e.d} fill="url(#brasil-brilho)" pointerEvents="none" fillRule="evenodd" />
             </g>
           ))}
-          {ESTADOS.filter((e) => !SEM_SIGLA.has(e.uf)).map((e) => (
-            <text key={`t-${e.uf}`} x={e.x} y={e.y} textAnchor="middle" dominantBaseline="central" fontSize="9.5" fontWeight="800" fill="#fff" fillOpacity=".92" pointerEvents="none" style={{ paintOrder: 'stroke', stroke: 'rgba(60,20,0,.55)', strokeWidth: 2 }}>
-              {e.uf}
-            </text>
-          ))}
+          {ESTADOS.map((e) => {
+            const ch = CHAMADAS[e.uf];
+            const estilo = { paintOrder: 'stroke', stroke: 'rgba(60,20,0,.55)', strokeWidth: 2 } as const;
+            if (!ch) {
+              return (
+                <text key={`t-${e.uf}`} x={e.x} y={e.y} textAnchor="middle" dominantBaseline="central" fontSize="9.5" fontWeight="800" fill="#fff" fillOpacity=".92" pointerEvents="none" style={estilo}>
+                  {e.uf}
+                </text>
+              );
+            }
+            const dir = ch.lado === 'd' ? 1 : -1;
+            return (
+              <g key={`t-${e.uf}`} pointerEvents="none">
+                <line x1={e.x} y1={e.y} x2={ch.x - 2 * dir} y2={ch.y} stroke="#fff" strokeOpacity=".8" strokeWidth=".8" />
+                <circle cx={e.x} cy={e.y} r="1.6" fill="#fff" />
+                <text x={ch.x} y={ch.y} textAnchor={ch.lado === 'd' ? 'start' : 'end'} dominantBaseline="central" fontSize="9" fontWeight="800" fill="#fff" style={estilo}>
+                  {e.uf}
+                </text>
+              </g>
+            );
+          })}
         </svg>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-9 items-end justify-center">

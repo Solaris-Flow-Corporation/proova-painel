@@ -129,3 +129,6 @@
 .brasil3d-uf path:first-child { transition: filter .2s; }
 .brasil3d-uf.is-ativo path:first-child { filter: brightness(1.4) saturate(1.15); stroke: #fff; stroke-width: 1.6; }
 @media (prefers-reduced-motion: reduce) { .brasil3d-palco { animation: none; } }
+
+/* Sem zoom por pinça ou toque duplo */
+html, body { touch-action: pan-x pan-y; }
