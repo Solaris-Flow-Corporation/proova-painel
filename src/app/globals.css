@@ -110,11 +110,13 @@
   background-color: transparent;
 }
 
-/* Fundo da tela de login */
-@keyframes login-float { 0%,100% { transform: translateY(0) rotate(var(--rot,0deg)); } 50% { transform: translateY(-14px) rotate(var(--rot,0deg)); } }
-@keyframes login-drift { 0%,100% { transform: translate(0,0); } 50% { transform: translate(14px,-10px); } }
-@keyframes login-draw { from { stroke-dashoffset: 2400; } to { stroke-dashoffset: 0; } }
-.login-float { animation: login-float 7s ease-in-out infinite; }
-.login-drift { animation: login-drift 18s ease-in-out infinite; }
-.login-draw { stroke-dasharray: 2400; animation: login-draw 3.2s ease-out forwards; }
-@media (prefers-reduced-motion: reduce) { .login-float, .login-drift, .login-draw { animation: none; } .login-draw { stroke-dasharray: none; } }
+/* Painel visual da tela de login */
+@keyframes login-ring { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes login-twinkle { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes login-arc { to { stroke-dashoffset: -260; } }
+@keyframes login-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.login-ring { transform-box: fill-box; transform-origin: center; animation: login-ring 2.8s ease-out infinite; }
+.login-twinkle { animation: login-twinkle 3.6s ease-in-out infinite; }
+.login-arc { stroke-dasharray: 6 8; animation: login-arc 9s linear infinite; }
+.login-rise { animation: login-rise .7s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .login-ring, .login-twinkle, .login-arc, .login-rise { animation: none; } }
