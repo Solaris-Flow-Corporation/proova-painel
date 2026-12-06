@@ -39,8 +39,6 @@ const CITIES: { name: string; lon: number; lat: number }[] = [
   { name: 'São Paulo', lon: -46.6, lat: -23.5 }, { name: 'Manaus', lon: -60.0, lat: -3.1 }, { name: 'Porto Alegre', lon: -51.2, lat: -30.0 },
 ];
 const P = Object.fromEntries(CITIES.map((c) => [c.name, [px(c.lon), py(c.lat)] as const]));
-const arc = (a: readonly [number, number], b: readonly [number, number], lift = 70) =>
-  `M${a[0]} ${a[1]} Q${(a[0] + b[0]) / 2} ${Math.min(a[1], b[1]) - lift} ${b[0]} ${b[1]}`;
 
 export function LoginShowcase() {
   return (
@@ -48,19 +46,6 @@ export function LoginShowcase() {
       {/* brilhos */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full bg-primary/25 blur-[130px]" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-primary/15 blur-[130px]" />
-      {/* horizonte do globo */}
-      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] w-full" viewBox="0 0 800 560" preserveAspectRatio="none" fill="none">
-        <defs>
-          <linearGradient id="horizon" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="hsl(var(--primary))" stopOpacity="0" />
-            <stop offset=".5" stopColor="hsl(var(--primary))" stopOpacity=".9" />
-            <stop offset="1" stopColor="hsl(var(--primary))" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="400" cy="640" rx="620" ry="470" stroke="url(#horizon)" strokeWidth="2" />
-        <ellipse cx="400" cy="660" rx="560" ry="430" stroke="hsl(var(--primary))" strokeOpacity=".12" />
-      </svg>
-
       <div className="login-rise relative z-10 max-w-md">
         <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white/70 backdrop-blur">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Proova AI · Painel interno
@@ -75,9 +60,6 @@ export function LoginShowcase() {
       <svg className="relative z-10 mx-auto my-2 h-60 w-full max-w-[26rem] sm:h-72 lg:my-4 lg:h-auto lg:flex-1 lg:min-h-0" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mapa do Brasil em pontos">
         {DOTS.map((d, i) => (
           <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="hsl(var(--primary))" opacity={d.tw ? undefined : 0.55} className={d.tw ? 'login-twinkle' : undefined} style={d.tw ? { animationDelay: `${d.d}s` } : undefined} />
-        ))}
-        {[['Fortaleza', 'Brasília'], ['Brasília', 'São Paulo'], ['Manaus', 'Brasília'], ['São Paulo', 'Porto Alegre']].map(([a, b], i) => (
-          <path key={i} d={arc(P[a], P[b], 60 + i * 12)} stroke="hsl(var(--primary))" strokeOpacity=".7" strokeWidth="1.4" className="login-arc" style={{ animationDelay: `${i * -2}s` }} />
         ))}
         {CITIES.map((c, i) => (
           <g key={c.name}>
