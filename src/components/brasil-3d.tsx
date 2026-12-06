@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { ESTADOS, MAPA_H, MAPA_W } from '@/lib/brasil-estados';
 
 const PROFUNDIDADE = 16; // espessura da "fatia" do mapa, em px
@@ -18,6 +21,9 @@ function tom(uf: string) {
  * e, por cima, a face com cada estado. A inclinação e a perspectiva vêm do CSS.
  */
 export function Brasil3D({ className = '' }: { className?: string }) {
+  // Destaque do estado: o mouse passa por cima (PC) ou o dedo toca (celular); tocar de novo desfaz.
+  const [ativo, setAtivo] = useState<string | null>(null);
+  const atual = ESTADOS.find((e) => e.uf === ativo);
   const viewBox = `0 0 ${MAPA_W} ${MAPA_H}`;
   const camada = 'absolute inset-0 h-full w-full pointer-events-none';
   return (
@@ -49,10 +55,14 @@ export function Brasil3D({ className = '' }: { className?: string }) {
             </linearGradient>
           </defs>
           {ESTADOS.map((e) => (
-            <g key={e.uf} className="brasil3d-uf">
-              <path d={e.d} fill={`hsl(24 95% ${tom(e.uf).toFixed(1)}%)`} stroke="rgba(255,240,225,.7)" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd">
-                <title>{e.nome}</title>
-              </path>
+            <g
+              key={e.uf}
+              className={`brasil3d-uf${ativo === e.uf ? ' is-ativo' : ''}`}
+              onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setAtivo(e.uf); }}
+              onPointerLeave={(ev) => { if (ev.pointerType === 'mouse') setAtivo(null); }}
+              onClick={() => setAtivo((a) => (a === e.uf ? null : e.uf))}
+            >
+              <path d={e.d} fill={`hsl(24 95% ${tom(e.uf).toFixed(1)}%)`} stroke="rgba(255,240,225,.7)" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" />
               <path d={e.d} fill="url(#brasil-brilho)" pointerEvents="none" fillRule="evenodd" />
             </g>
           ))}
@@ -62,6 +72,11 @@ export function Brasil3D({ className = '' }: { className?: string }) {
             </text>
           ))}
         </svg>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-9 items-end justify-center">
+        <span className={`rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-bold text-white backdrop-blur transition-opacity ${atual ? 'opacity-100' : 'opacity-70'}`}>
+          {atual ? `${atual.nome} · ${atual.uf}` : 'Toque em um estado'}
+        </span>
       </div>
     </div>
   );
