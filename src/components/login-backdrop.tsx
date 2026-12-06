@@ -1,4 +1,4 @@
-import { BarChart3, TrendingUp, MapPin, Map as MapIcon, Rocket, LineChart, Target, Users, Globe2, Compass, PieChart, Activity, Navigation, Layers } from 'lucide-react';
+import { BarChart3, TrendingUp, MapPin, Map as MapIcon, Rocket, LineChart, Target, Users, Gauge, Compass, PieChart, Activity, Navigation, Layers } from 'lucide-react';
 
 /** Curvas de nível (mapa topográfico) geradas na hora: círculos deformados por senos, sempre iguais. */
 function contour(cx: number, cy: number, r: number, seed: number) {
@@ -22,7 +22,7 @@ const MAPS = [
 const ICONS: [typeof BarChart3, number, number, number, number, number][] = [
   [BarChart3, 6, 14, 54, 0, -8], [TrendingUp, 18, 72, 64, 1.2, 6], [MapPin, 30, 28, 40, 0.6, 0],
   [Rocket, 84, 16, 58, 2, 12], [LineChart, 72, 78, 66, 0.3, -4], [Target, 90, 52, 46, 1.6, 0],
-  [Users, 8, 48, 44, 2.4, 0], [Globe2, 60, 10, 52, 0.9, 0], [MapIcon, 46, 84, 60, 1.9, -6],
+  [Users, 8, 48, 44, 2.4, 0], [Gauge, 60, 10, 52, 0.9, 0], [MapIcon, 46, 84, 60, 1.9, -6],
   [Compass, 24, 90, 38, 0.4, 14], [PieChart, 80, 86, 42, 2.8, 0], [Activity, 50, 4, 36, 1.4, 0],
   [Navigation, 94, 32, 34, 0.2, 20], [Layers, 36, 58, 36, 2.2, 0], [MapPin, 68, 50, 34, 1.1, 0],
 ];
