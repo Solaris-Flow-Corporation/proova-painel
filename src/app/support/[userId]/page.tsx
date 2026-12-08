@@ -56,6 +56,8 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
 
   const targetUserRef = useMemo(() => (db ? doc(db, 'users', userId) : null), [db, userId]);
   const { data: targetUserData, loading: userLoading } = useDoc(targetUserRef);
+  const targetBizRef = useMemo(() => (db && targetUserData?.activeBusinessId ? doc(db, 'businesses', targetUserData.activeBusinessId) : null), [db, targetUserData?.activeBusinessId]);
+  const { data: targetBizData } = useDoc(targetBizRef);
 
   // Ticket para monitorar digitação e presença
   const ticketQuery = useMemo(() => {
@@ -220,7 +222,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
                <h2 className="text-sm md:text-lg font-black font-headline tracking-tight uppercase leading-none">{targetUserData?.name}</h2>
                <div className="flex items-center gap-2 mt-1">
                   <Badge variant="secondary" className="text-[8px] font-black uppercase h-4 px-1.5">{targetUserData?.membershipStatus}</Badge>
-                  <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{targetUserData?.companyName}</span>
+                  <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{targetBizData?.companyName}</span>
                </div>
              </div>
           </div>

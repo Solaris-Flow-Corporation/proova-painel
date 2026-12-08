@@ -67,7 +67,26 @@ export default function AdminGrowthPage() {
   const isAdmin = userData?.isAdmin === true;
 
   const usersQuery = useMemo(() => (db && user && isAdmin ? query(collection(db, 'users'), where('isAdmin', '==', false)) : null), [db, user, isAdmin]);
-  const { data: users, loading } = useCollection(usersQuery);
+  const { data: rawUsers, loading } = useCollection(usersQuery);
+  // Marcos do funil ficam na empresa; juntamos às pessoas (vale se QUALQUER empresa dela chegou lá).
+  const bizQuery = useMemo(() => (db && user && isAdmin ? collection(db, 'businesses') : null), [db, user, isAdmin]);
+  const { data: bizList } = useCollection(bizQuery);
+  const users = useMemo(() => {
+    if (!rawUsers) return rawUsers;
+    const byOwner = new Map<string, any>();
+    (bizList || []).forEach((b: any) => {
+      const cur = byOwner.get(b.ownerUid) || { testimonialsCount: 0 };
+      byOwner.set(b.ownerUid, {
+        companyName: cur.companyName || b.companyName,
+        testimonialsCount: (cur.testimonialsCount || 0) + (b.testimonialsCount || 0),
+        firstLinkSharedAt: cur.firstLinkSharedAt || b.firstLinkSharedAt,
+        firstApprovedAt: cur.firstApprovedAt || b.firstApprovedAt,
+        firstFeedbackAt: cur.firstFeedbackAt || b.firstFeedbackAt,
+        onboardingDone: cur.onboardingDone || b.onboardingDone,
+      });
+    });
+    return (rawUsers as any[]).map((u) => ({ ...u, ...(byOwner.get(u.id) || {}) }));
+  }, [rawUsers, bizList]);
 
   const analyticsQuery = useMemo(() => (db && user && isAdmin ? collection(db, 'analytics_daily') : null), [db, user, isAdmin]);
   const { data: analyticsDocs } = useCollection(analyticsQuery);

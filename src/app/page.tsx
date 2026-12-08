@@ -91,7 +91,19 @@ export default function AdminPage() {
     );
   }, [db, user, isAdminVerified]);
 
-  const { data: leadsList, loading: leadsLoading } = useCollection(leadsQuery);
+  const { data: rawLeads, loading: leadsLoading } = useCollection(leadsQuery);
+  // Os dados da empresa (nome, cidade, contadores) ficam em businesses/; juntamos a 1ª empresa de cada pessoa à linha dela.
+  const businessesQuery = useMemo(() => (db && isAdminVerified ? collection(db, 'businesses') : null), [db, isAdminVerified]);
+  const { data: businessesList } = useCollection(businessesQuery);
+  const leadsList = useMemo(() => {
+    if (!rawLeads) return rawLeads;
+    const byOwner = new Map<string, any>();
+    (businessesList || []).forEach((b: any) => { if (!byOwner.has(b.ownerUid)) byOwner.set(b.ownerUid, b); });
+    return rawLeads.map((u: any) => {
+      const b = byOwner.get(u.id);
+      return b ? { ...u, companyName: b.companyName, companySlug: b.companySlug, businessType: b.businessType, city: b.city, state: b.state, googleMapsUrl: b.googleMapsUrl, testimonialsCount: b.testimonialsCount } : u;
+    });
+  }, [rawLeads, businessesList]);
 
   const paymentEventsQuery = useMemo(() => {
     if (!db || !user || !isAdminVerified) return null;
@@ -162,10 +174,10 @@ export default function AdminPage() {
     
     setIsUpdatingPlan(true);
     try {
-      const userRef = doc(db, 'users', selectedUser.id);
-      await updateDoc(userRef, {
-        membershipStatus: newPlanStatus
-      });
+      // Pelo servidor: além do plano, ele copia ownerPlan/ownerLocked para as empresas da pessoa.
+      const idToken = await user?.getIdToken();
+      const res = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ uid: selectedUser.id, plan: newPlanStatus }) });
+      if (!res.ok) throw new Error('Não foi possível alterar o plano.');
       toast({
         title: "Plano Atualizado",
         description: `O status do usuário foi alterado para ${newPlanStatus.toUpperCase()}.`
