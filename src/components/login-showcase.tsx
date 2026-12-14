@@ -3,7 +3,7 @@ import { Brasil3D } from '@/components/brasil-3d';
 
 export function LoginShowcase() {
   return (
-    <div aria-hidden={false} className="relative order-first flex flex-col justify-between gap-4 overflow-hidden bg-[#06090b] p-6 text-white sm:p-10 lg:order-none lg:p-12 xl:p-16">
+    <div aria-hidden={false} className="relative order-first flex flex-col justify-between gap-4 overflow-hidden bg-zinc-950 p-6 text-white sm:p-10 lg:order-none lg:p-12 xl:p-16">
       {/* brilhos */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full bg-primary/25 blur-[130px]" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-primary/15 blur-[130px]" />
