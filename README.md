@@ -19,3 +19,23 @@ Para dar acesso: `isAdmin: true` no usuário + e-mail em `ALLOWED_EMAILS`. Para 
 
 ## Desenvolvimento
 `npm install && npm run dev` (porta 9003). Precisa de `.env.local` com as variáveis acima.
+
+## Blog (editor em `/blog`)
+Escreva, publique e gerencie os artigos do blog (`blog.useproovaai.com.br`) sem mexer em código: título, texto em Markdown com barra de formatação e prévia ao vivo, escolha de template e **Publicar**.
+
+**Como funciona**
+1. O artigo é gravado na coleção `posts` do Firestore do **projeto do blog** (`studio-8475530700-29045`, separado do projeto do app). O formato dos campos está no README do repositório `blog-Proova-AI`.
+2. Em seguida o painel chama o *Deploy Hook* da Vercel do blog. O build do blog lê os artigos publicados e gera as páginas (o site continua 100% estático, bom para SEO). A mudança aparece em 1 a 2 minutos.
+3. Rascunhos não saem do banco para o site. Despublicar ou excluir remove a página no próximo deploy. O endereço (slug) não muda depois de criado.
+
+**Segurança**: as rotas `/api/blog/*` seguem a mesma regra do resto do painel (cookie de sessão + ID token do Firebase + e-mail em `ALLOWED_EMAILS` + `isAdmin`). A escrita no banco do blog só acontece no servidor (Admin SDK); o navegador nunca recebe a chave.
+
+**Configuração (uma vez)** — variáveis de ambiente da Vercel do painel (ver `.env.example`):
+1. `BLOG_FIREBASE_SERVICE_ACCOUNT`: Console do Firebase do projeto do blog → Configurações do projeto → Contas de serviço → *Gerar nova chave privada*. Cole o JSON (ou em base64) na variável. **É outro projeto**: se colarem a chave do app principal, o painel recusa e avisa.
+2. `BLOG_DEPLOY_HOOK_URL`: Vercel → projeto **do blog** → Settings → Git → *Deploy Hooks* (branch `main`). A URL é secreta.
+3. Faça um novo deploy do painel. Sem a variável 2 os artigos são salvos, mas o site só atualiza no próximo deploy do blog (a tela avisa).
+
+**Templates**: `src/lib/blog-templates.ts` espelha `build/templates.mjs` do repositório do blog. Ao criar um template novo, adicione nos dois.
+
+## Testes
+`npm test` roda os testes da lógica do blog (validação, salvar/publicar/despublicar, deploy hook, isolamento entre o projeto do painel e o do blog).
