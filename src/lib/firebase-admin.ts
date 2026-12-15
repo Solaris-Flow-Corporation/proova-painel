@@ -16,8 +16,13 @@ export function parseServiceAccount(raw: string | undefined) {
   return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: String(sa.private_key).replace(/\\n/g, '\n') };
 }
 
+/**
+ * Sempre o app PADRÃO ("[DEFAULT]") do projeto principal. Não usar getApps()[0]: existe um segundo app
+ * (o do blog, em blog-admin.ts) e, se ele fosse inicializado primeiro, estas funções passariam a falar
+ * com o projeto do blog por engano.
+ */
 function adminApp(): App {
-  return getApps()[0] ?? initializeApp({ credential: cert(parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+  return getApps().find((a) => a.name === '[DEFAULT]') ?? initializeApp({ credential: cert(parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 }
 
 /** Firestore com privilégio de servidor (ignora as regras). Só usar em rotas de API/server actions. */

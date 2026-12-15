@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { collection, limit, query, where } from 'firebase/firestore';
-import { BadgeCheck, CreditCard, Headphones, LayoutDashboard, LogOut, Megaphone, RotateCcw, TrendingUp, Users, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, CreditCard, Headphones, LayoutDashboard, LogOut, Megaphone, PenSquare, RotateCcw, TrendingUp, Users, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { useAuth, useCollection, useFirestore, useUser } from '@/firebase';
 import { logoutPanel } from '@/lib/session-client';
 import { cn } from '@/lib/utils';
 
-type Item = { label: string; icon: LucideIcon; href: string; hash?: string; badge?: number };
+type Item = { label: string; icon: LucideIcon; href: string; hash?: string; badge?: number; /** ativo também nas subpáginas (ex.: /blog/novo) */ prefix?: boolean };
 
 /** Cabeçalho do painel com o botão que abre o menu lateral (mesmo estilo do menu do Proova AI). */
 export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
@@ -66,6 +66,12 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
         { label: 'Avisos globais', icon: Megaphone, href: '/advanced' },
       ],
     },
+    {
+      title: 'Conteúdo',
+      items: [
+        { label: 'Blog', icon: PenSquare, href: '/blog', prefix: true },
+      ],
+    },
   ];
 
   const go = (item: Item) => {
@@ -80,7 +86,7 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
   };
 
   const isActive = (item: Item) => {
-    if (item.href !== pathname) return false;
+    if (item.href !== pathname && !(item.prefix && pathname.startsWith(`${item.href}/`))) return false;
     if (item.hash === undefined) return true;
     if (item.hash === '') return !hash || hash === 'actions';
     return hash === item.hash;
