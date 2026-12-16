@@ -25,6 +25,10 @@ export const BLOG_TEMPLATES: BlogTemplate[] = [
     cta: { title: 'Transforme pacientes satisfeitos em prova social contínua no Google', text: 'Com o Proova AI, sua clínica estrutura a coleta de avaliações reais de forma simples e apoia a equipe na resposta aos comentários com inteligência artificial, ganhando consistência sem sobrecarregar a recepção.', button: 'Conhecer o Proova AI' },
   },
   {
+    id: 'hospitalidade', label: 'Hotéis & Restaurantes', hint: 'Sumário automático e chamada final para hotelaria e gastronomia.', toc: true,
+    cta: { title: 'Organize as avaliações do seu restaurante ou hotel no Google', text: 'Com o Proova AI, você estrutura a coleta de avaliações reais por link e QR Code e organiza as respostas com inteligência artificial, mantendo um fluxo constante de avaliações sem sobrecarregar a equipe.', button: 'Conhecer o Proova AI' },
+  },
+  {
     id: 'rapido', label: 'Dica Rápida', hint: 'Sem sumário. Para textos curtos e diretos.', toc: false,
     cta: { title: 'Leve o Proova AI para a rotina da sua clínica', text: 'Veja como simplificar a coleta de avaliações e organizar respostas com IA para fortalecer a presença da sua clínica no Google todos os dias.', button: 'Explorar o Proova AI' },
   },

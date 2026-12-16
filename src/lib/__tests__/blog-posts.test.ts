@@ -47,3 +47,7 @@ test('parsePostInput nunca confia nos tipos recebidos', () => {
   assert.equal(parsePostInput(undefined).publish, false);
   assert.equal(parsePostInput({ publish: true }).publish, true);
 });
+
+test('todos os templates do blog são aceitos, inclusive o de hotelaria', () => {
+  for (const template of ['guia', 'estudo', 'gestao', 'hospitalidade', 'rapido']) assert.deepEqual(validatePost(ok({ template })), [], template);
+});
