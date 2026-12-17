@@ -234,7 +234,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
               </Button>
               <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><User className="w-5 h-5" /></div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-sm font-black tracking-tight truncate">{targetUserData?.name || 'Usuário'}</h1>
+                <h1 className="text-sm font-bold tracking-tight truncate">{targetUserData?.name || 'Usuário'}</h1>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', isUserTyping ? 'bg-green-500 animate-pulse' : 'bg-primary/60')} />
                   <span className="text-[11px] font-medium text-muted-foreground truncate">

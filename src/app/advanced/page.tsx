@@ -106,7 +106,7 @@ export default function AdvancedAdminPage() {
       <main className="container mx-auto p-4 md:p-6 space-y-8 flex-1 max-w-5xl">
         <div className="flex flex-col gap-6">
           <header className="space-y-1">
-            <h1 className="text-2xl md:text-3xl font-bold font-headline tracking-tight">Gestão de Avisos</h1>
+            <h1 className="text-2xl md:text-3xl font-bold font-headline tracking-tight">Gestão de avisos</h1>
             <p className="text-muted-foreground text-sm font-medium">Crie notificações globais para todos os usuários da plataforma.</p>
           </header>
         </div>
@@ -116,7 +116,7 @@ export default function AdvancedAdminPage() {
             <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden">
                <div className="h-1.5 bg-primary w-full" />
                <CardHeader>
-                  <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2"><Plus className="w-5 h-5 text-primary" /> Novo Comunicado</CardTitle>
+                  <CardTitle className="text-lg font-bold flex items-center gap-2"><Plus className="w-5 h-5 text-primary" /> Novo comunicado</CardTitle>
                </CardHeader>
                <CardContent>
                   <form onSubmit={handleCreateAnnouncement} className="space-y-6">
@@ -159,7 +159,7 @@ export default function AdvancedAdminPage() {
           <div className="lg:col-span-7 space-y-4">
              <div className="flex items-center gap-2 mb-2">
                 <Megaphone className="w-4 h-4 text-primary" />
-                <h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Histórico de Avisos</h2>
+                <h2 className="text-sm font-bold text-muted-foreground">Histórico de avisos</h2>
              </div>
              {announcementsLoading ? (
                <div className="flex justify-center py-12"><Loader2 className="animate-spin h-8 w-8 text-primary/30" /></div>

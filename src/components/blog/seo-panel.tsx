@@ -17,7 +17,7 @@ export function SeoPanel({ report }: { report: SeoReport }) {
   return (
     <section aria-label="Análise de SEO" className="space-y-3 rounded-xl border bg-muted/30 p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[10px] font-black uppercase tracking-widest">Análise de SEO</h3>
+        <h3 className="text-sm font-bold">Análise de SEO</h3>
         <span className="text-xs font-bold" data-testid="seo-score">{report.passed} de {report.total}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Pontuação de SEO">
