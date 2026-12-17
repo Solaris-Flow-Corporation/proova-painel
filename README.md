@@ -35,7 +35,11 @@ Escreva, publique e gerencie os artigos do blog (`blog.useproovaai.com.br`) sem 
 2. `BLOG_DEPLOY_HOOK_URL`: Vercel → projeto **do blog** → Settings → Git → *Deploy Hooks* (branch `main`). A URL é secreta.
 3. Faça um novo deploy do painel. Sem a variável 2 os artigos são salvos, mas o site só atualiza no próximo deploy do blog (a tela avisa).
 
-**Templates**: `src/lib/blog-templates.ts` espelha `build/templates.mjs` do repositório do blog. Ao criar um template novo, adicione nos dois.
+**Palavras-chave e SEO**: cada artigo pode ter uma palavra-chave **principal** e até 8 **secundárias** (campos `focusKeyword` e `secondaryKeywords`). O blog usa as duas em `meta keywords`, `article:tag`, no JSON-LD e na lista "Assuntos" ao fim do artigo. O editor mostra uma **análise de SEO** ao vivo (título, descrição, endereço, início do texto, subtítulos, frequência e secundárias) com a pontuação. São só recomendações: nunca impedem salvar nem publicar. Duplicadas são unidas sem diferenciar acentos nem maiúsculas.
+
+**Sem chamada final**: os artigos gerados não têm mais a caixa de CTA (os textos antigos falavam só de clínica); a conversão fica no botão do cabeçalho e na newsletter.
+
+**Templates**: `src/lib/blog-templates.ts` espelha `build/templates.mjs` do repositório do blog (rótulo do selo e sumário). Ao criar um template novo, adicione nos dois.
 
 ## Testes
 `npm test` roda os testes da lógica do blog (validação, salvar/publicar/despublicar, deploy hook, isolamento entre o projeto do painel e o do blog).

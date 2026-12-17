@@ -78,6 +78,7 @@ export function BlogListView({ posts, error, deployConfigured, busy, onRedeploy,
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{p.category || templateById(p.template).label}</span>
                   </div>
                   <p className="truncate text-base font-bold">{p.title || '(sem título)'}</p>
+                  {p.focusKeyword && <p className="truncate text-xs font-medium text-muted-foreground">Palavra-chave: <span className="font-bold text-primary">{p.focusKeyword}</span></p>}
                   <p className="truncate font-mono text-[11px] text-muted-foreground">/artigos/{p.slug}.html · atualizado {fmt(p.updatedAt)}{p.publishedAt ? ` · publicado ${fmt(p.publishedAt)}` : ''}</p>
                 </Link>
                 <div className="flex shrink-0 items-center gap-2">
