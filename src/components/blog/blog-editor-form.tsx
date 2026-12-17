@@ -8,11 +8,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { BLOG_TEMPLATES, templateById } from '@/lib/blog-templates';
-import { LIMITS, postUrl, slugify, validatePost } from '@/lib/blog-posts';
+import { KEYWORD_LIMITS, LIMITS, postUrl, slugify, validatePost } from '@/lib/blog-posts';
+import { analyzeSeo } from '@/lib/blog-seo';
+import { KeywordChips } from '@/components/blog/keyword-chips';
+import { SeoPanel } from '@/components/blog/seo-panel';
 import { renderPreview } from '@/lib/blog-preview';
 import { cn } from '@/lib/utils';
 
-export type EditorValues = { slug: string; title: string; description: string; category: string; template: string; contentMarkdown: string };
+export type EditorValues = { slug: string; title: string; description: string; category: string; template: string; contentMarkdown: string; focusKeyword: string; secondaryKeywords: string[] };
 export type EditorStatus = 'new' | 'draft' | 'published';
 type Busy = null | 'draft' | 'publish' | 'unpublish' | 'delete';
 
@@ -56,6 +59,10 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
   const tpl = templateById(values.template);
   const deferred = useDeferredValue(values.contentMarkdown);
   const preview = useMemo(() => (mounted ? renderPreview(deferred) : null), [mounted, deferred]);
+  const seo = useMemo(
+    () => analyzeSeo({ focusKeyword: values.focusKeyword, secondaryKeywords: values.secondaryKeywords, title: values.title, slug: values.slug, description: values.description, markdown: deferred }),
+    [values.focusKeyword, values.secondaryKeywords, values.title, values.slug, values.description, deferred],
+  );
 
   /* ---------- barra de formatação ---------- */
   const edit = (fn: (value: string, s: number, e: number) => { text: string; from: number; to: number }) => {
@@ -146,9 +153,9 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <Label htmlFor="blog-desc" className="text-[10px] font-black uppercase tracking-widest">Descrição (aparece no Google e no card)</Label>
-                <span className={cn('text-[11px] font-medium', descTone)}>{descLen}/{LIMITS.description} · ideal 120–160</span>
+                <span className={cn('whitespace-nowrap text-[11px] font-medium', descTone)}>{descLen}/{LIMITS.description} · ideal 120–160</span>
               </div>
               <Textarea id="blog-desc" value={values.description} onChange={(e) => set('description', e.target.value)} rows={2} maxLength={LIMITS.description} disabled={disabled} className="min-h-[64px] rounded-xl" placeholder="Um resumo curto que convença a pessoa a clicar." />
             </div>
@@ -157,6 +164,18 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
               <Label htmlFor="blog-cat" className="text-[10px] font-black uppercase tracking-widest">Categoria (opcional)</Label>
               <Input id="blog-cat" value={values.category} onChange={(e) => set('category', e.target.value)} maxLength={LIMITS.category} disabled={disabled} className="h-10 rounded-xl" placeholder={`Se vazio, usa "${tpl.label}"`} />
             </div>
+          </div>
+
+          <div className="space-y-4 rounded-[1.5rem] border bg-card p-5 shadow-sm">
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <Label htmlFor="blog-focus" className="text-[10px] font-black uppercase tracking-widest">Palavra-chave principal</Label>
+                <span className="text-[11px] text-muted-foreground">{values.focusKeyword.length}/{KEYWORD_LIMITS.main}</span>
+              </div>
+              <Input id="blog-focus" value={values.focusKeyword} onChange={(e) => set('focusKeyword', e.target.value)} maxLength={KEYWORD_LIMITS.main} disabled={disabled} className="h-10 rounded-xl" placeholder="A expressão que as pessoas pesquisariam. Ex.: avaliações no Google" />
+            </div>
+            <KeywordChips value={values.secondaryKeywords} onChange={(v) => set('secondaryKeywords', v)} focusKeyword={values.focusKeyword} disabled={disabled} />
+            <SeoPanel report={seo} />
           </div>
 
           <div className="space-y-3 rounded-[1.5rem] border bg-card p-5 shadow-sm">
@@ -218,11 +237,13 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
               <p className="mt-6 rounded-xl border-2 border-dashed p-8 text-center text-sm text-muted-foreground">Comece a escrever para ver a prévia aqui.</p>
             )}
 
-            <div className="mt-8 rounded-2xl border border-primary/40 bg-primary/5 p-5">
-              <p className="text-lg font-extrabold leading-snug">{tpl.cta.title}</p>
-              <p className="mt-1.5 text-sm text-muted-foreground">{tpl.cta.text}</p>
-              <span className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">{tpl.cta.button}</span>
-            </div>
+            {(values.focusKeyword.trim() || values.secondaryKeywords.length > 0) && (
+              <ul aria-label="Assuntos deste artigo" className="mt-8 flex flex-wrap gap-2">
+                {[values.focusKeyword.trim(), ...values.secondaryKeywords].filter(Boolean).map((k, i) => (
+                  <li key={k} className={cn('rounded-full border px-3 py-1 text-xs font-bold', i === 0 && values.focusKeyword.trim() ? 'border-primary/45 bg-primary/10 text-[hsl(17,90%,34%)] dark:text-primary' : 'text-muted-foreground')}>{k}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>

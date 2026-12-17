@@ -8,6 +8,33 @@ export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const MAX_SLUG = 90;
 export const LIMITS = { title: 200, description: 300, category: 80, content: 200_000, minContentToPublish: 200 };
 
+/** Palavras-chave: 1 principal e até 8 secundárias. Os mesmos limites são aplicados pelo gerador do blog. */
+export const KEYWORD_LIMITS = { main: 80, secondary: 60, count: 8 };
+
+/** Chave de comparação: sem acentos e sem diferenciar maiúsculas ("Avaliações" = "avaliacoes"). */
+const foldKeyword = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const cleanKeyword = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max).trim() : '');
+
+/**
+ * Limpa as palavras-chave: espaços, tamanho, duplicadas (sem diferenciar acentos nem maiúsculas) e quantidade.
+ * A secundária aceita lista ou texto separado por vírgula, ponto e vírgula ou quebra de linha.
+ */
+export function normalizeKeywords(focus: unknown, secondary: unknown): { focusKeyword: string; secondaryKeywords: string[] } {
+  const focusKeyword = cleanKeyword(focus, KEYWORD_LIMITS.main);
+  const list = Array.isArray(secondary) ? secondary : typeof secondary === 'string' ? secondary.split(/[,;\n]/) : [];
+  const seen = new Set(focusKeyword ? [foldKeyword(focusKeyword)] : []);
+  const secondaryKeywords: string[] = [];
+  for (const raw of list) {
+    const k = cleanKeyword(raw, KEYWORD_LIMITS.secondary);
+    if (!k || seen.has(foldKeyword(k))) continue;
+    seen.add(foldKeyword(k));
+    secondaryKeywords.push(k);
+    if (secondaryKeywords.length >= KEYWORD_LIMITS.count) break;
+  }
+  return { focusKeyword, secondaryKeywords };
+}
+
 /**
  * Slugs que não podem ser usados:
  *  - os 3 artigos originais do blog (escritos à mão; o gerador do blog ignoraria o do banco);
@@ -24,6 +51,10 @@ export type PostInput = {
   category: string;
   template: string;
   contentMarkdown: string;
+  /** Palavra-chave principal (opcional). */
+  focusKeyword: string;
+  /** Palavras-chave secundárias (opcional, até 8). */
+  secondaryKeywords: string[];
   /** true = deixa publicado; false = salva como rascunho (ou despublica). */
   publish: boolean;
 };
@@ -47,6 +78,7 @@ export function parsePostInput(body: unknown): PostInput {
     category: str(b.category).trim(),
     template: str(b.template).trim(),
     contentMarkdown: str(b.contentMarkdown).replace(/\r\n/g, '\n'),
+    ...normalizeKeywords(b.focusKeyword, b.secondaryKeywords),
     publish: b.publish === true,
   };
 }

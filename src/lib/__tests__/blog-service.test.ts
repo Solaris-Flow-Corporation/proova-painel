@@ -27,7 +27,7 @@ function fakeDb() {
 
 const input = (o: Partial<PostInput> = {}): PostInput => ({
   slug: 'meu-artigo', title: 'Meu artigo de teste', description: 'Descrição.', category: 'Guia', template: 'guia',
-  contentMarkdown: 'Conteúdo do artigo. '.repeat(20), publish: false, ...o,
+  contentMarkdown: 'Conteúdo do artigo. '.repeat(20), focusKeyword: '', secondaryKeywords: [], publish: false, ...o,
 });
 const rejects = (p: Promise<unknown>, status: number) =>
   assert.rejects(p, (e: unknown) => e instanceof BlogHttpError && e.status === status);
@@ -123,4 +123,25 @@ test('excluir: publicado afeta o site, rascunho não, inexistente é 404', async
   assert.equal((await deletePost(db, 'rasc')).affectsSite, false);
   assert.equal(store.size, 0);
   await rejects(deletePost(db, 'pub'), 404);
+});
+
+test('palavras-chave são gravadas, devolvidas e podem ser apagadas na edição', async () => {
+  const { db, store } = fakeDb();
+  await savePost(db, input({ focusKeyword: 'avaliações no Google', secondaryKeywords: ['Google Maps', 'QR Code'] }), 'create');
+  assert.equal(store.get('meu-artigo')!.focusKeyword, 'avaliações no Google');
+  assert.deepEqual(store.get('meu-artigo')!.secondaryKeywords, ['Google Maps', 'QR Code']);
+  const full = await getPost(db, 'meu-artigo');
+  assert.equal(full.focusKeyword, 'avaliações no Google');
+  assert.deepEqual(full.secondaryKeywords, ['Google Maps', 'QR Code']);
+  assert.equal((await listPosts(db))[0].focusKeyword, 'avaliações no Google');
+  await savePost(db, input({ focusKeyword: '', secondaryKeywords: [] }), 'update'); // apagar no editor apaga no banco
+  assert.equal(store.get('meu-artigo')!.focusKeyword, '');
+  assert.deepEqual(store.get('meu-artigo')!.secondaryKeywords, []);
+});
+
+test('documento antigo, sem palavras-chave, é lido sem erro', async () => {
+  const { db, store } = fakeDb();
+  store.set('antigo', { title: 'Antigo', status: 'draft', template: 'guia', contentMarkdown: 'texto', createdAt: { toMillis: () => 1 } });
+  const full = await getPost(db, 'antigo');
+  assert.equal(full.focusKeyword, ''); assert.deepEqual(full.secondaryKeywords, []);
 });

@@ -15,8 +15,8 @@ import { BlogApiError, blogFetch, deployNotice, type DeployState } from '@/lib/b
 import { DEFAULT_TEMPLATE_ID } from '@/lib/blog-templates';
 import type { PostFull } from '@/lib/blog-service';
 
-const EMPTY: EditorValues = { slug: '', title: '', description: '', category: '', template: DEFAULT_TEMPLATE_ID, contentMarkdown: '' };
-const toValues = (p: PostFull): EditorValues => ({ slug: p.slug, title: p.title, description: p.description, category: p.category, template: p.template || DEFAULT_TEMPLATE_ID, contentMarkdown: p.contentMarkdown });
+const EMPTY: EditorValues = { slug: '', title: '', description: '', category: '', template: DEFAULT_TEMPLATE_ID, contentMarkdown: '', focusKeyword: '', secondaryKeywords: [] };
+const toValues = (p: PostFull): EditorValues => ({ slug: p.slug, title: p.title, description: p.description, category: p.category, template: p.template || DEFAULT_TEMPLATE_ID, contentMarkdown: p.contentMarkdown, focusKeyword: p.focusKeyword || '', secondaryKeywords: p.secondaryKeywords || [] });
 
 /** Tela de criar (sem slug) ou editar (com slug) um artigo do blog. */
 export function BlogEditorScreen({ slug }: { slug?: string }) {

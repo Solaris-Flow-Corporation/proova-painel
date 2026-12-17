@@ -1,5 +1,5 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
-import { validatePost, type PostInput, type PostStatus } from '@/lib/blog-posts';
+import { normalizeKeywords, validatePost, type PostInput, type PostStatus } from '@/lib/blog-posts';
 
 /** Erro esperado (validação, conflito, não encontrado): a API devolve a mensagem e o status. */
 export class BlogHttpError extends Error {
@@ -7,10 +7,10 @@ export class BlogHttpError extends Error {
 }
 
 export type PostSummary = {
-  slug: string; title: string; status: PostStatus; template: string; category: string;
+  slug: string; title: string; status: PostStatus; template: string; category: string; focusKeyword: string;
   updatedAt: number | null; publishedAt: number | null;
 };
-export type PostFull = PostSummary & { description: string; contentMarkdown: string };
+export type PostFull = PostSummary & { description: string; contentMarkdown: string; secondaryKeywords: string[] };
 
 const COL = 'posts';
 const millis = (v: any): number | null => (v && typeof v.toMillis === 'function' ? v.toMillis() : null);
@@ -22,6 +22,7 @@ function toSummary(slug: string, d: Record<string, any>): PostSummary {
     status: d.status === 'published' ? 'published' : 'draft',
     template: String(d.template || ''),
     category: String(d.category || ''),
+    focusKeyword: String(d.focusKeyword || ''),
     updatedAt: millis(d.updatedAt) ?? millis(d.createdAt),
     publishedAt: millis(d.publishedAt),
   };
@@ -38,7 +39,12 @@ export async function getPost(db: Firestore, slug: string): Promise<PostFull> {
   const snap = await db.collection(COL).doc(slug).get();
   if (!snap.exists) throw new BlogHttpError(404, 'Artigo não encontrado.');
   const d = snap.data() as Record<string, any>;
-  return { ...toSummary(snap.id, d), description: String(d.description || ''), contentMarkdown: String(d.contentMarkdown || '') };
+  return {
+    ...toSummary(snap.id, d),
+    description: String(d.description || ''),
+    contentMarkdown: String(d.contentMarkdown || ''),
+    secondaryKeywords: normalizeKeywords(d.focusKeyword, d.secondaryKeywords).secondaryKeywords,
+  };
 }
 
 /**
@@ -65,6 +71,9 @@ export async function savePost(db: Firestore, input: PostInput, mode: 'create' |
     category: input.category,
     template: input.template,
     contentMarkdown: input.contentMarkdown,
+    // Sempre gravados (mesmo vazios) para que apagar a palavra-chave no editor também apague no banco.
+    focusKeyword: input.focusKeyword,
+    secondaryKeywords: input.secondaryKeywords,
     status,
     updatedAt: FieldValue.serverTimestamp(),
   };
