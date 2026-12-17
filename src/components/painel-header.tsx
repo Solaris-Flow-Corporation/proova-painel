@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { collection, limit, query, where } from 'firebase/firestore';
-import { BadgeCheck, CreditCard, Headphones, LayoutDashboard, LogOut, Megaphone, PenSquare, RotateCcw, TrendingUp, Users, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, CreditCard, Headphones, LayoutDashboard, LogOut, Megaphone, MessageCircle, PenSquare, RotateCcw, TrendingUp, Users, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -43,6 +43,14 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
   const { data: pendentes } = useCollection(refundsQ);
   const pendingRefunds = pendentes?.length || 0;
 
+  // Selo de boas-vindas por WhatsApp ainda sem contato.
+  const welcomeQ = useMemo(
+    () => (db && user ? query(collection(db, 'support_contacts'), where('welcomeStatus', '==', 'pending'), limit(50)) : null),
+    [db, user]
+  );
+  const { data: novos } = useCollection(welcomeQ);
+  const pendingWelcome = novos?.length || 0;
+
   const groups: { title: string; items: Item[] }[] = [
     {
       title: 'Painel',
@@ -63,6 +71,7 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
       title: 'Atendimento',
       items: [
         { label: 'Fila de suporte', icon: Headphones, href: '/support' },
+        { label: 'Boas-vindas (WhatsApp)', icon: MessageCircle, href: '/contatos', badge: pendingWelcome },
         { label: 'Avisos globais', icon: Megaphone, href: '/advanced' },
       ],
     },
