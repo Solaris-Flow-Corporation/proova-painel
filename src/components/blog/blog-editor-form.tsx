@@ -1,13 +1,15 @@
 'use client';
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Bold, ExternalLink, Heading2, Italic, Link2, List, ListOrdered, Loader2, Quote, Rocket, Save, Table2, Trash2, EyeOff, Eye, PencilLine } from 'lucide-react';
+import { Bold, ExternalLink, Heading2, Italic, Link2, List, ListOrdered, Loader2, Quote, Rocket, Save, Table2, ChevronDown, Trash2, EyeOff, Eye, PencilLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { BLOG_TEMPLATES, templateById } from '@/lib/blog-templates';
+import { TABLE_COLUMNS, TABLE_ROWS, TABLE_TEMPLATES, buildTable } from '@/lib/blog-tables';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { KEYWORD_LIMITS, LIMITS, postUrl, slugify, validatePost } from '@/lib/blog-posts';
 import { analyzeSeo } from '@/lib/blog-seo';
 import { KeywordChips } from '@/components/blog/keyword-chips';
@@ -29,14 +31,13 @@ type Props = {
   onDelete?: () => Promise<void>;
 };
 
-const TABLE_SNIPPET = '\n| Coluna 1 | Coluna 2 |\n|---|---|\n| Valor | Valor |\n';
-
 export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Props) {
   const [values, setValues] = useState<EditorValues>(initial);
   const [slugTouched, setSlugTouched] = useState(mode === 'edit');
   const [busy, setBusy] = useState<Busy>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [view, setView] = useState<'write' | 'preview'>('write');
+  const [tableRows, setTableRows] = useState('3');
   const [mounted, setMounted] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -81,7 +82,15 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
     const block = (v.slice(start, end) || placeholder).split('\n').map((l, i) => prefix(i) + l).join('\n');
     return { text: v.slice(0, start) + block + v.slice(end), from: start, to: start + block.length };
   });
-  const insertTable = () => edit((v, s) => ({ text: v.slice(0, s) + TABLE_SNIPPET + v.slice(s), from: s + 1, to: s + TABLE_SNIPPET.length - 1 }));
+  /** Insere a tabela no cursor, sempre separada do texto por linhas em branco (exigência do Markdown). */
+  const insertTable = (table: string) => edit((v, s0, e0) => {
+    const before = v.slice(0, s0); const after = v.slice(e0);
+    const pre = before === '' ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const post = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : after === '' ? '\n' : '\n\n';
+    const text = before + pre + table + post + after;
+    const from = before.length + pre.length;
+    return { text, from, to: from + table.length };
+  });
 
   const tools = [
     { label: 'Título de seção', icon: Heading2, run: () => prefixLines(() => '## ', 'Título da seção') },
@@ -91,7 +100,6 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
     { label: 'Lista numerada', icon: ListOrdered, run: () => prefixLines((i) => `${i + 1}. `, 'item da lista') },
     { label: 'Link', icon: Link2, run: () => wrap('[', '](https://)', 'texto do link') },
     { label: 'Destaque (citação)', icon: Quote, run: () => prefixLines(() => '> ', 'Frase em destaque') },
-    { label: 'Tabela', icon: Table2, run: insertTable },
   ];
 
   /* ---------- ações ---------- */
@@ -205,11 +213,43 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
                   <t.icon className="h-4 w-4" />
                 </Button>
               ))}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" disabled={disabled} title="Inserir tabela" aria-label="Inserir tabela" className="h-9 gap-1 rounded-lg px-2.5">
+                    <Table2 className="h-4 w-4" /><ChevronDown className="h-3 w-3 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-72 max-h-[70dvh] overflow-y-auto">
+                  <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Linhas de exemplo</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={tableRows} onValueChange={setTableRows}>
+                    <div className="flex gap-1 px-1 pb-1">
+                      {TABLE_ROWS.map((n) => (
+                        <DropdownMenuRadioItem key={n} value={String(n)} onSelect={(e) => e.preventDefault()} className="flex-1 justify-center rounded-md border pl-2 text-xs font-bold data-[state=checked]:border-primary data-[state=checked]:bg-primary/10 [&>span:first-child]:hidden">{n}</DropdownMenuRadioItem>
+                      ))}
+                    </div>
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tamanho</DropdownMenuLabel>
+                  {TABLE_COLUMNS.map((c) => (
+                    <DropdownMenuItem key={c} onSelect={() => insertTable(buildTable(c, Number(tableRows)))} className="text-sm font-semibold">
+                      Tabela de {c} colunas
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Modelos prontos</DropdownMenuLabel>
+                  {TABLE_TEMPLATES.map((t) => (
+                    <DropdownMenuItem key={t.id} onSelect={() => insertTable(t.build())} className="flex-col items-start gap-0">
+                      <span className="text-sm font-semibold">{t.label}</span>
+                      <span className="text-[11px] text-muted-foreground">{t.hint}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <Textarea id="blog-content" ref={taRef} value={values.contentMarkdown} onChange={(e) => set('contentMarkdown', e.target.value)} disabled={disabled}
               className="min-h-[420px] rounded-xl font-mono text-[13px] leading-relaxed" spellCheck
               placeholder={'Escreva aqui. Use ## para títulos de seção, **negrito**, listas e > para destaques.\n\nO sumário é montado sozinho a partir dos títulos "##".'} />
-            <p className="text-[11px] text-muted-foreground">Dica: cada <code className="rounded bg-muted px-1">##</code> vira um item do sumário. Não precisa repetir o título do artigo aqui.</p>
+            <p className="text-[11px] text-muted-foreground">Dica: cada <code className="rounded bg-muted px-1">##</code> vira um item do sumário. Não precisa repetir o título do artigo aqui. Tabelas: cada linha começa e termina com <code className="rounded bg-muted px-1">|</code>; para mais uma linha ou coluna, copie e ajuste.</p>
           </div>
         </div>
 
