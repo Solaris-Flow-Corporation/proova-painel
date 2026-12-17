@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { PainelHeader } from '@/components/painel-header';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { AdminNotifyCard } from '@/components/admin-notify-card';
+import { closeSupportTicket } from '@/lib/support-close';
 
 export default function AdminSupportPage() {
   const db = useFirestore();
@@ -32,6 +33,18 @@ export default function AdminSupportPage() {
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const handleClose = async (e: React.MouseEvent, userId: string) => {
+    e.stopPropagation();
+    if (!db) return;
+    if (confirmId !== userId) { setConfirmId(userId); setTimeout(() => setConfirmId((c) => (c === userId ? null : c)), 4000); return; }
+    setClosingId(userId);
+    try { await closeSupportTicket(db, userId); toast({ title: 'Atendimento concluído' }); }
+    catch { toast({ variant: 'destructive', title: 'Erro ao concluir' }); }
+    finally { setClosingId(null); setConfirmId(null); }
+  };
 
   const ticketsQuery = useMemo(() => {
     if (!db || !user || !userData?.isAdmin) return null;
@@ -138,9 +151,16 @@ export default function AdminSupportPage() {
                        </div>
                     </div>
 
-                    <Button className="w-full h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-2 bg-foreground text-background hover:opacity-90">
-                       <MessageSquare className="w-3.5 h-3.5" /> Assumir Chat
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-2 bg-foreground text-background hover:opacity-90">
+                         <MessageSquare className="w-3.5 h-3.5" /> Assumir Chat
+                      </Button>
+                      <Button type="button" variant="outline" disabled={closingId === ticket.userId} onClick={(e) => handleClose(e, ticket.userId)}
+                        className={cn('h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-1.5', confirmId === ticket.userId ? 'bg-green-600 text-white border-green-600 hover:bg-green-700 hover:text-white' : 'text-green-700 border-green-600/30 hover:bg-green-600/10')}>
+                        {closingId === ticket.userId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                        {confirmId === ticket.userId ? 'Confirmar?' : 'Concluir'}
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               ))}
