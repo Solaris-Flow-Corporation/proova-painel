@@ -11,7 +11,7 @@ export function LoginShowcase() {
         <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white/70 backdrop-blur">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Proova AI · Painel interno
         </p>
-        <h2 className="text-2xl sm:text-3xl xl:text-4xl font-black leading-tight tracking-tight">
+        <h2 className="text-2xl sm:text-3xl xl:text-4xl font-bold leading-tight tracking-tight">
           Growth, métricas e clientes <span className="text-primary">em um só lugar.</span>
         </h2>
         <p className="mt-2 hidden text-sm text-white/60 sm:block lg:mt-3">Acompanhe o funil, os cadastros e o suporte do Proova AI em todo o Brasil.</p>

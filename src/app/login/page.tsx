@@ -73,7 +73,7 @@ export default function PainelLoginPage() {
             <Image src="/logo-proova-white-mode.gif" alt="Proova AI" fill className="object-contain object-left dark:hidden" priority unoptimized />
             <Image src="/logo-proova-dark-mode.gif" alt="Proova AI" fill className="object-contain object-left hidden dark:block" priority unoptimized />
           </div>
-          <h1 className="text-3xl font-black tracking-tight">Entrar no painel</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Entrar no painel</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">Acesso restrito à equipe Proova AI.</p>
 
           <div className="mt-8 space-y-5">

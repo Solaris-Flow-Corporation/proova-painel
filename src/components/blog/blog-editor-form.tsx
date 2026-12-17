@@ -209,7 +209,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
             <Textarea id="blog-content" ref={taRef} value={values.contentMarkdown} onChange={(e) => set('contentMarkdown', e.target.value)} disabled={disabled}
               className="min-h-[420px] rounded-xl font-mono text-[13px] leading-relaxed" spellCheck
               placeholder={'Escreva aqui. Use ## para títulos de seção, **negrito**, listas e > para destaques.\n\nO sumário é montado sozinho a partir dos títulos "##".'} />
-            <p className="text-[11px] text-muted-foreground">Dica: cada <code className="rounded bg-muted px-1">##</code> vira um item do sumário. Não precisa repetir o título do artigo aqui.</p>
+            <p className="text-[11px] text-muted-foreground">Dica: cada <code className="rounded bg-muted px-1">##</code> vira um item do sumário. Não precisa repetir o título do artigo aqui. Escreva títulos e subtítulos em formato de frase: só a primeira letra maiúscula, exceto nomes próprios.</p>
           </div>
         </div>
 
@@ -221,7 +221,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
               <span className="text-[11px] text-muted-foreground">aproximada · o blog aplica o visual dele</span>
             </div>
             <p className="text-xs font-bold text-primary">{values.category.trim() || tpl.label} • {preview?.minutes ?? 1} min de leitura</p>
-            <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight">{values.title.trim() || 'Título do artigo'}</h2>
+            <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight">{values.title.trim() || 'Título do artigo'}</h2>
 
             {preview && preview.html ? (
               <>

@@ -215,7 +215,7 @@ export default function AdminGrowthPage() {
         <div className="space-y-3">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="text-xl md:text-3xl font-black font-headline tracking-tighter uppercase flex items-center gap-2.5"><TrendingUp className="w-6 h-6 md:w-7 md:h-7 text-primary shrink-0" /> Growth & MRR</h1>
+              <h1 className="text-xl md:text-3xl font-bold font-headline tracking-tight flex items-center gap-2.5"><TrendingUp className="w-6 h-6 md:w-7 md:h-7 text-primary shrink-0" /> Growth & MRR</h1>
               <p className="text-xs text-muted-foreground font-medium">De onde vêm os cadastros e as assinaturas, e a receita recorrente por plano.</p>
             </div>
             <div className="grid grid-cols-4 md:flex gap-1 bg-background border rounded-xl p-1 w-full md:w-auto">
@@ -236,7 +236,7 @@ export default function AdminGrowthPage() {
             { label: 'Cadastro → pago', value: pct(stats.convPaid, stats.inPeriod), icon: TrendingUp, sub: `${stats.convPaid} assinaram` },
           ].map((k) => (
             <Card key={k.label} className={cn('rounded-2xl border-none shadow-sm', k.hl && 'bg-primary/5')}>
-              <CardHeader className="p-3 pb-1 md:p-6 md:pb-2"><CardTitle className="text-[9px] md:text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-start gap-1.5 leading-tight"><k.icon className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0">{k.label}</span></CardTitle></CardHeader>
+              <CardHeader className="p-3 pb-1 md:p-6 md:pb-2"><CardTitle className="font-body text-[11px] md:text-xs font-semibold text-muted-foreground flex items-start gap-1.5 leading-tight"><k.icon className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0">{k.label}</span></CardTitle></CardHeader>
               <CardContent className="p-3 pt-0 md:p-6 md:pt-0"><div className={cn('text-xl md:text-3xl font-black truncate', k.hl && 'text-primary')}>{loading ? '…' : k.value}</div><p className="text-[10px] md:text-[11px] text-muted-foreground font-medium mt-1 leading-tight">{k.sub}</p></CardContent>
             </Card>
           ))}
@@ -246,7 +246,7 @@ export default function AdminGrowthPage() {
           {/* Origem */}
           <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm lg:col-span-2">
             <CardHeader className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div><CardTitle className="text-sm font-black uppercase tracking-tight">De onde vêm os usuários</CardTitle><CardDescription className="text-xs">Cadastros do período e quantos já pagam.</CardDescription></div>
+              <div><CardTitle className="text-base font-bold">De onde vêm os usuários</CardTitle><CardDescription className="text-xs">Cadastros do período e quantos já pagam.</CardDescription></div>
               <div className="flex gap-1 bg-muted rounded-lg p-0.5 shrink-0 self-start">
                 {(['source', 'campaign'] as const).map((g) => (
                   <button key={g} type="button" onClick={() => setGroupBy(g)} className={cn('px-2.5 py-1 rounded-md text-[10px] font-black uppercase', groupBy === g ? 'bg-background shadow-sm text-primary' : 'text-muted-foreground')}>{g === 'source' ? 'Origem' : 'Campanha'}</button>
@@ -295,7 +295,7 @@ export default function AdminGrowthPage() {
 
           {/* Planos */}
           <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
-            <CardHeader><CardTitle className="text-sm font-black uppercase tracking-tight">MRR por plano</CardTitle><CardDescription className="text-xs">Snapshot de hoje.</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="text-base font-bold">MRR por plano</CardTitle><CardDescription className="text-xs">Snapshot de hoje.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               {stats.byPlan.map((p) => (
                 <div key={p.plan} className="space-y-1.5">
@@ -311,7 +311,7 @@ export default function AdminGrowthPage() {
         {/* Ativação dos cadastros */}
         <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
           <CardHeader>
-            <CardTitle className="text-sm font-black uppercase tracking-tight">Ativação: o cadastro virou uso?</CardTitle>
+            <CardTitle className="text-base font-bold">Ativação: o cadastro virou uso?</CardTitle>
             <CardDescription className="text-xs">Por conta criada no período. "Enviou o 1º link" só existe para quem usou depois deste recurso; "recebeu a 1ª avaliação" vale para todas.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -333,7 +333,7 @@ export default function AdminGrowthPage() {
         {/* Funil de visitas (analytics próprio) */}
         <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
           <CardHeader>
-            <CardTitle className="text-sm font-black uppercase tracking-tight">Funil: visita → cadastro → ativação</CardTitle>
+            <CardTitle className="text-base font-bold">Funil: visita → cadastro → ativação</CardTitle>
             <CardDescription className="text-xs">Visitantes únicos por dia, somados no período (quem volta em outro dia conta de novo). Bots e o admin ficam de fora. Medição começa quando este recurso entra no ar.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -388,7 +388,7 @@ export default function AdminGrowthPage() {
 
         {/* Cadastros por dia */}
         <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
-          <CardHeader><CardTitle className="text-sm font-black uppercase tracking-tight">Cadastros por dia</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base font-bold">Cadastros por dia</CardTitle></CardHeader>
           <CardContent>
             <div className="flex items-end gap-1 h-32">
               {stats.daily.map((d, i) => (
@@ -404,7 +404,7 @@ export default function AdminGrowthPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Gerador de links */}
           <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
-            <CardHeader><CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2"><Link2 className="w-4 h-4 text-primary" /> Links rastreáveis</CardTitle><CardDescription className="text-xs">Use cada link em um lugar. Quem se cadastrar por ele aparece na origem certa. Só administradores veem esta ferramenta.</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="text-base font-bold flex items-center gap-2"><Link2 className="w-4 h-4 text-primary" /> Links rastreáveis</CardTitle><CardDescription className="text-xs">Use cada link em um lugar. Quem se cadastrar por ele aparece na origem certa. Só administradores veem esta ferramenta.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2">Para onde levar</p>
@@ -437,7 +437,7 @@ export default function AdminGrowthPage() {
 
           {/* Assinantes recentes */}
           <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm">
-            <CardHeader><CardTitle className="text-sm font-black uppercase tracking-tight">Assinantes recentes</CardTitle><CardDescription className="text-xs">Quem assinou e por qual canal chegou.</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="text-base font-bold">Assinantes recentes</CardTitle><CardDescription className="text-xs">Quem assinou e por qual canal chegou.</CardDescription></CardHeader>
             <CardContent>
               {stats.recentPaying.length === 0 ? <p className="text-xs text-muted-foreground py-6 text-center">Ainda não há assinantes.</p> : (
                 <ul className="divide-y">

@@ -57,7 +57,7 @@ export function AdminNotifyCard({ uid, email, name }: { uid: string; email?: str
   return (
     <Card className="rounded-[2rem] border-none shadow-sm">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2"><BellRing className="w-4 h-4 text-primary" /> Avisos de novo atendimento</CardTitle>
+        <CardTitle className="text-base font-bold flex items-center gap-2"><BellRing className="w-4 h-4 text-primary" /> Avisos de novo atendimento</CardTitle>
         <CardDescription className="text-xs">Quando alguém pedir um atendente, você recebe e-mail e/ou notificação push.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

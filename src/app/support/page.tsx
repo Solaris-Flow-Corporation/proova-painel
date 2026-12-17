@@ -69,7 +69,7 @@ export default function AdminSupportPage() {
                 <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
                   <Headphones className="w-6 h-6" />
                 </div>
-                Fila de Atendimento
+                Fila de atendimento
               </h1>
               <p className="text-muted-foreground text-sm font-medium">Gerencie tickets ativos e preste suporte estratégico em tempo real.</p>
             </div>

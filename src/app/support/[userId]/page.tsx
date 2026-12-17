@@ -219,7 +219,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
                <User className="w-5 h-5" />
              </div>
              <div>
-               <h2 className="text-sm md:text-lg font-black font-headline tracking-tight uppercase leading-none">{targetUserData?.name}</h2>
+               <h2 className="text-sm md:text-lg font-bold font-headline tracking-tight leading-none">{targetUserData?.name}</h2>
                <div className="flex items-center gap-2 mt-1">
                   <Badge variant="secondary" className="text-[8px] font-black uppercase h-4 px-1.5">{targetUserData?.membershipStatus}</Badge>
                   <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{targetBizData?.companyName}</span>

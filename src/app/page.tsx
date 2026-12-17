@@ -206,7 +206,7 @@ export default function AdminPage() {
           <div className="grid gap-6 md:grid-cols-3">
              <Card className="rounded-2xl border-none shadow-sm">
                 <CardHeader className="pb-2">
-                   <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Total de Leads</CardTitle>
+                   <CardTitle className="font-body text-xs font-semibold text-muted-foreground">Total de leads</CardTitle>
                 </CardHeader>
                 <CardContent>
                    <div className="text-3xl font-black">{leadsList?.length || 0}</div>
@@ -214,7 +214,7 @@ export default function AdminPage() {
              </Card>
              <Card className="rounded-2xl border-none shadow-sm">
                 <CardHeader className="pb-2">
-                   <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tickets Abertos</CardTitle>
+                   <CardTitle className="font-body text-xs font-semibold text-muted-foreground">Tickets abertos</CardTitle>
                 </CardHeader>
                 <CardContent>
                    <div className="text-3xl font-black">{ticketsList?.length || 0}</div>
@@ -222,7 +222,7 @@ export default function AdminPage() {
              </Card>
              <Card className="rounded-2xl border-none shadow-sm bg-primary/5">
                 <CardHeader className="pb-2">
-                   <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary">Setup Completo</CardTitle>
+                   <CardTitle className="font-body text-xs font-semibold text-primary">Setup completo</CardTitle>
                 </CardHeader>
                 <CardContent>
                    <div className="text-3xl font-black text-primary">{setupMetrics.percentage}%</div>
@@ -426,7 +426,7 @@ export default function AdminPage() {
       <Sheet open={isDetailOpen} onOpenChange={setIsUserDetailOpen}>
          <SheetContent className="w-full sm:max-w-md overflow-y-auto">
             <SheetHeader>
-               <SheetTitle className="text-xl font-black uppercase">Gerenciar Conta</SheetTitle>
+               <SheetTitle className="text-xl font-bold">Gerenciar conta</SheetTitle>
                <SheetDescription>Ajuste as permissões de {selectedUser?.companyName}</SheetDescription>
             </SheetHeader>
             <div className="py-8 space-y-8">

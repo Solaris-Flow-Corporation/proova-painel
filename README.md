@@ -43,3 +43,9 @@ Escreva, publique e gerencie os artigos do blog (`blog.useproovaai.com.br`) sem 
 
 ## Testes
 `npm test` roda os testes da lógica do blog (validação, salvar/publicar/despublicar, deploy hook, isolamento entre o projeto do painel e o do blog).
+
+## Tipografia
+- **Títulos** (`h1`, `h2`, `h3`, `CardTitle`): **Fraunces**, definida em `src/app/layout.tsx` (`--font-fraunces`) e aplicada a todo `h1`–`h3` em `src/app/globals.css`. **Texto corrido e interface**: **Inter** (`--font-inter`, classe `font-body`).
+- **Formato de frase**: títulos só com a primeira letra maiúscula (ex.: "Gestão de avisos", "Fila de atendimento"). Mantêm inicial maiúscula apenas nomes próprios e siglas (Google, WhatsApp, MRR). Não use `uppercase`, `capitalize` nem `font-black` em títulos.
+- Rótulos pequenos de indicadores (ex.: "Total de leads") usam Inter (`font-body`), não Fraunces.
+- O blog (repositório `blog-Proova-AI`) segue a mesma regra; o editor de artigos lembra isso na dica abaixo do texto.
