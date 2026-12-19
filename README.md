@@ -28,6 +28,8 @@ Escreva, publique e gerencie os artigos do blog (`blog.useproovaai.com.br`) sem 
 2. Em seguida o painel chama o *Deploy Hook* da Vercel do blog. O build do blog lê os artigos publicados e gera as páginas (o site continua 100% estático, bom para SEO). A mudança aparece em 1 a 2 minutos.
 3. Rascunhos não saem do banco para o site. Despublicar ou excluir remove a página no próximo deploy. O endereço (slug) não muda depois de criado.
 
+**Prévia**: no desktop a prévia fica ao lado do texto com **rolagem própria** (o cabeçalho "Prévia" fica parado e só o artigo rola; a barra de ações não é coberta). No celular ela é uma aba e a página rola normalmente.
+
 **Segurança**: as rotas `/api/blog/*` seguem a mesma regra do resto do painel (cookie de sessão + ID token do Firebase + e-mail em `ALLOWED_EMAILS` + `isAdmin`). A escrita no banco do blog só acontece no servidor (Admin SDK); o navegador nunca recebe a chave.
 
 **Configuração (uma vez)** — variáveis de ambiente da Vercel do painel (ver `.env.example`):

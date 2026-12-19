@@ -255,11 +255,16 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
 
         {/* ============ Prévia ============ */}
         <div className={cn('lg:sticky lg:top-32', view === 'preview' ? 'block' : 'hidden lg:block')}>
-          <div className="rounded-[1.5rem] border bg-card p-5 shadow-sm md:p-7">
-            <div className="mb-4 flex items-center justify-between">
+          {/* No desktop o cartão tem altura máxima e só o conteúdo rola (o cabeçalho "Prévia" fica parado); no celular a página rola normalmente. */}
+          <div className="flex flex-col rounded-[1.5rem] border bg-card shadow-sm lg:max-h-[calc(100vh-14rem)] lg:overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between border-b px-5 py-3 md:px-7">
               <Badge variant="secondary" className="bg-primary/10 text-[10px] font-black uppercase tracking-widest text-primary">Prévia</Badge>
               <span className="text-[11px] text-muted-foreground">aproximada · o blog aplica o visual dele</span>
             </div>
+            <div
+              role="region" tabIndex={0} aria-label="Prévia do artigo. Role para ler o texto todo."
+              className="blog-preview-scroll min-h-0 p-5 md:p-7 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+            >
             <p className="text-xs font-bold text-primary">{values.category.trim() || tpl.label} • {preview?.minutes ?? 1} min de leitura</p>
             <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight">{values.title.trim() || 'Título do artigo'}</h2>
 
@@ -284,6 +289,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
                 ))}
               </ul>
             )}
+            </div>
           </div>
         </div>
       </div>
