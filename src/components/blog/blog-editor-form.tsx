@@ -140,7 +140,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         {/* ============ Escrever ============ */}
-        <div className={cn('space-y-5', view === 'write' ? 'block' : 'hidden lg:block')}>
+        <div className={cn('min-w-0 space-y-5', view === 'write' ? 'block' : 'hidden lg:block')}>
           <div className="space-y-4 rounded-[1.5rem] border bg-card p-5 shadow-sm">
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
@@ -254,7 +254,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
         </div>
 
         {/* ============ Prévia ============ */}
-        <div className={cn('lg:sticky lg:top-32', view === 'preview' ? 'block' : 'hidden lg:block')}>
+        <div className={cn('min-w-0 lg:sticky lg:top-32', view === 'preview' ? 'block' : 'hidden lg:block')}>
           {/* No desktop o cartão tem altura máxima e só o conteúdo rola (o cabeçalho "Prévia" fica parado); no celular a página rola normalmente. */}
           <div className="flex flex-col rounded-[1.5rem] border bg-card shadow-sm lg:max-h-[calc(100vh-14rem)] lg:overflow-hidden">
             <div className="flex shrink-0 items-center justify-between border-b px-5 py-3 md:px-7">
@@ -263,7 +263,7 @@ export function BlogEditorForm({ mode, status, initial, onSubmit, onDelete }: Pr
             </div>
             <div
               role="region" tabIndex={0} aria-label="Prévia do artigo. Role para ler o texto todo."
-              className="blog-preview-scroll min-h-0 p-5 md:p-7 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+              className="blog-preview-scroll min-h-0 p-5 md:p-7 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain"
             >
             <p className="text-xs font-bold text-primary">{values.category.trim() || tpl.label} • {preview?.minutes ?? 1} min de leitura</p>
             <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight">{values.title.trim() || 'Título do artigo'}</h2>

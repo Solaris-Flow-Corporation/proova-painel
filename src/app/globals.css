@@ -148,14 +148,14 @@ html, body { touch-action: pan-x pan-y; }
 .dark .blog-preview a { color: hsl(var(--primary)); }
 .blog-preview strong { color: hsl(var(--foreground)); }
 .blog-preview code { padding: 0.1em 0.35em; border-radius: 6px; background: hsl(var(--muted)); font-size: 0.9em; }
-.blog-preview pre { margin: 0 0 1em; padding: 0.9em 1em; overflow-x: auto; border-radius: 12px; background: hsl(var(--muted)); }
+.blog-preview pre { margin: 0 0 1em; padding: 0.9em 1em; white-space: pre-wrap; border-radius: 12px; background: hsl(var(--muted)); }
 .blog-preview img { max-width: 100%; height: auto; border-radius: 12px; }
 .blog-preview .highlight-quote { margin: 1.2em 0; padding: 0.9em 1.1em; border-left: 4px solid hsl(var(--primary)); border-radius: 0 12px 12px 0; background: hsl(var(--primary) / 0.08); font-style: italic; }
 .blog-preview .highlight-quote p:last-child { margin-bottom: 0; }
-.blog-preview table { display: block; width: 100%; overflow-x: auto; margin: 1.2em 0; border-collapse: collapse; font-size: 0.9rem; }
-.blog-preview th, .blog-preview td { padding: 0.6em 0.8em; text-align: left; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
-.blog-preview th { background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.blog-preview table { width: 100%; margin: 1.2em 0; border-collapse: collapse; font-size: 0.8rem; }
+.blog-preview th, .blog-preview td { padding: 0.5em 0.6em; text-align: left; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); hyphens: auto; }
+.blog-preview th { background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* Rolagem própria da prévia do artigo (editor do blog): barra fina e foco visível para quem navega pelo teclado. */
-.blog-preview-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+.blog-preview-scroll { overflow-wrap: anywhere; overflow-x: clip; scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
 .blog-preview-scroll:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: 0 0 1.5rem 1.5rem; }
