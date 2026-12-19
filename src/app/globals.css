@@ -155,3 +155,7 @@ html, body { touch-action: pan-x pan-y; }
 .blog-preview table { display: block; width: 100%; overflow-x: auto; margin: 1.2em 0; border-collapse: collapse; font-size: 0.9rem; }
 .blog-preview th, .blog-preview td { padding: 0.6em 0.8em; text-align: left; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
 .blog-preview th { background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* Rolagem própria da prévia do artigo (editor do blog): barra fina e foco visível para quem navega pelo teclado. */
+.blog-preview-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+.blog-preview-scroll:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: 0 0 1.5rem 1.5rem; }
