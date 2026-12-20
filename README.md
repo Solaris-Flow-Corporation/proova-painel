@@ -1,11 +1,9 @@
 # Painel Proova AI
 
-Painel interno (admin, growth, avançado e suporte) em `painel.useproovaai.com.br`. Só para a equipe.
+Painel interno (admin, growth, avançado e suporte) em `console.useproovaai.com.br`. Só para a equipe.
 
 ## Como funciona o acesso
-**Pré-requisito para implantação** — o navegador precisa de uma sessão Firebase Auth na própria origem do painel. O login em outro subdomínio não é compartilhado automaticamente. Este painel não inicia a autenticação. Antes de publicar, garanta um fluxo externo que estabeleça essa sessão na origem do painel para o primeiro acesso e após sair ou revogar a sessão.
-
-1. Em `/login`, a pessoa informa o e-mail da conta conectada. O navegador envia o e-mail e um ID token atualizado.
+1. Em `/login`, informe o e-mail. Se a sessão Firebase do console corresponde à conta, basta clicar em **Entrar**. No primeiro acesso, após sair ou ao trocar de conta, **Continuar com Google** abre a autenticação do Firebase. A sessão de outro subdomínio não é compartilhada automaticamente.
 2. O servidor valida o token e a revogação, confere `ALLOWED_EMAILS` e compara o e-mail com o do token. Só então lê `users/{uid}` pelo UID do token e exige `isAdmin === true`.
 3. Se passar, emite um cookie assinado (12 h). O `middleware` exige esse cookie em todas as rotas e confere de novo a lista.
 4. Os dados continuam protegidos pelas regras do Firestore (`isAdmin`), que são as mesmas do projeto principal.
@@ -15,8 +13,8 @@ Para dar acesso: `isAdmin: true` no usuário + e-mail em `ALLOWED_EMAILS`. Para 
 ## Configuração (uma vez)
 1. **Vercel**: importar este repositório como novo projeto; Framework Next.js.
 2. **Variáveis de ambiente**: ver `.env.example` (`ALLOWED_EMAILS`, `SESSION_SECRET`, `FIREBASE_SERVICE_ACCOUNT` e, se quiser, Resend e VAPID).
-3. **Domínio**: adicionar `painel.useproovaai.com.br` no projeto da Vercel e criar o CNAME no DNS conforme a Vercel indicar.
-4. **Firebase Console → Authentication → Settings → Authorized domains**: adicionar `painel.useproovaai.com.br`.
+3. **Domínio**: adicionar `console.useproovaai.com.br` no projeto da Vercel e criar o CNAME no DNS conforme a Vercel indicar.
+4. Ativar Google em **Firebase Authentication → Sign-in method**. Em **Firebase Console → Authentication → Settings → Authorized domains**: adicionar `console.useproovaai.com.br`.
 5. Opcional, para push de suporte: usar a mesma `NEXT_PUBLIC_FIREBASE_VAPID_KEY` do projeto principal.
 
 ## Desenvolvimento
