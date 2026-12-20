@@ -3,7 +3,6 @@
 import { notFound, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useAdminGate } from '@/hooks/use-admin-gate';
 import { NAV_GROUPS } from '@/lib/painel-nav';
@@ -28,32 +27,23 @@ export default function VisaoGeralPage() {
 
   return (
     <PainelShell title="Visão geral" description="Escolha uma área. Os dados são carregados só quando você abre cada página.">
-      <div className="space-y-8">
-        {NAV_GROUPS.map((group) => {
-          const items = group.items.filter((i) => i.key !== 'home');
-          if (items.length === 0) return null;
-          return (
-            <section key={group.title} className="space-y-3">
-              <h2 className="px-1 text-[10px] font-black uppercase tracking-[0.28em] text-muted-foreground">{group.title}</h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {items.map((item) => (
-                  <Link key={item.key} href={item.href} className="rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                    <Card className="p-6 hover:bg-muted/10 transition-colors cursor-pointer rounded-2xl border-none shadow-sm flex items-center justify-between h-full">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-primary/10 text-primary"><item.icon className="w-6 h-6" /></div>
-                        <div>
-                          <p className="font-black text-xs uppercase">{item.label}</p>
-                          <p className="text-[10px] text-muted-foreground">{item.description}</p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 opacity-20" />
-                    </Card>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        {NAV_GROUPS.flatMap((group) =>
+          group.items.filter((i) => i.key !== 'home').map((item) => (
+            <Link key={item.key} href={item.href} className="group rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              <Card className="flex h-full min-h-[168px] flex-col justify-between gap-6 rounded-2xl border border-border/40 p-5 shadow-sm transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
+                <div className="flex items-start justify-between">
+                  <div className="rounded-xl bg-primary/10 p-3 text-primary"><item.icon className="h-6 w-6" /></div>
+                  <span className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground">{group.title}</span>
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase">{item.label}</p>
+                  <p className="mt-1 text-[10px] leading-snug text-muted-foreground">{item.description}</p>
+                </div>
+              </Card>
+            </Link>
+          ))
+        )}
       </div>
     </PainelShell>
   );
