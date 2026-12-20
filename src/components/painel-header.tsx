@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { collection, limit, query, where } from 'firebase/firestore';
-import { BadgeCheck, CreditCard, Headphones, LayoutDashboard, LogOut, Megaphone, MessageCircle, PenSquare, RotateCcw, TrendingUp, Users, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, LogOut } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -14,8 +14,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth, useCollection, useFirestore, useUser } from '@/firebase';
 import { logoutPanel } from '@/lib/session-client';
 import { cn } from '@/lib/utils';
-
-type Item = { label: string; icon: LucideIcon; href: string; hash?: string; badge?: number; /** ativo também nas subpáginas (ex.: /blog/novo) */ prefix?: boolean };
+import { NAV_GROUPS, type NavItem, type NavKey } from '@/lib/painel-nav';
 
 /** Cabeçalho do painel com o botão que abre o menu lateral (mesmo estilo do menu do Proova AI). */
 export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
@@ -25,81 +24,34 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
   const db = useFirestore();
   const { user } = useUser();
   const [open, setOpen] = useState(false);
-  const [hash, setHash] = useState('');
+  // Os selos do menu só consultam o Firestore depois que o menu é aberto pela primeira vez.
+  const [menuOpened, setMenuOpened] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const read = () => setHash(window.location.hash.replace('#', ''));
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
-  }, [pathname]);
 
   // Selo de reembolsos pendentes (só para quem já está logado como admin).
   const refundsQ = useMemo(
-    () => (db && user ? query(collection(db, 'refund_requests'), where('status', '==', 'pending'), limit(50)) : null),
-    [db, user]
+    () => (db && user && menuOpened ? query(collection(db, 'refund_requests'), where('status', '==', 'pending'), limit(50)) : null),
+    [db, user, menuOpened]
   );
   const { data: pendentes } = useCollection(refundsQ);
   const pendingRefunds = pendentes?.length || 0;
 
   // Selo de boas-vindas por WhatsApp ainda sem contato.
   const welcomeQ = useMemo(
-    () => (db && user ? query(collection(db, 'support_contacts'), where('welcomeStatus', '==', 'pending'), limit(50)) : null),
-    [db, user]
+    () => (db && user && menuOpened ? query(collection(db, 'support_contacts'), where('welcomeStatus', '==', 'pending'), limit(50)) : null),
+    [db, user, menuOpened]
   );
   const { data: novos } = useCollection(welcomeQ);
   const pendingWelcome = novos?.length || 0;
 
-  const groups: { title: string; items: Item[] }[] = [
-    {
-      title: 'Painel',
-      items: [
-        { label: 'Visão geral', icon: LayoutDashboard, href: '/', hash: '' },
-        { label: 'Growth & MRR', icon: TrendingUp, href: '/growth' },
-        { label: 'Usuários', icon: Users, href: '/', hash: 'leads' },
-      ],
-    },
-    {
-      title: 'Financeiro',
-      items: [
-        { label: 'Pagamentos', icon: CreditCard, href: '/', hash: 'payments' },
-        { label: 'Reembolsos', icon: RotateCcw, href: '/', hash: 'refunds', badge: pendingRefunds },
-      ],
-    },
-    {
-      title: 'Atendimento',
-      items: [
-        { label: 'Fila de suporte', icon: Headphones, href: '/support' },
-        { label: 'Boas-vindas (WhatsApp)', icon: MessageCircle, href: '/contatos', badge: pendingWelcome },
-        { label: 'Avisos globais', icon: Megaphone, href: '/advanced' },
-      ],
-    },
-    {
-      title: 'Conteúdo',
-      items: [
-        { label: 'Blog', icon: PenSquare, href: '/blog', prefix: true },
-      ],
-    },
-  ];
+  const badges: Partial<Record<NavKey, number>> = { reembolsos: pendingRefunds, contatos: pendingWelcome };
 
-  const go = (item: Item) => {
+  const go = (item: NavItem) => {
     setOpen(false);
-    if (item.hash !== undefined && pathname === '/') {
-      // Mesma página: troca a aba pelo hash (a tela escuta o hashchange).
-      if (item.hash) window.location.hash = item.hash;
-      else { history.replaceState(null, '', '/'); window.dispatchEvent(new HashChangeEvent('hashchange')); }
-      return;
-    }
-    router.push(item.hash ? `${item.href}#${item.hash}` : item.href);
+    if (item.href !== pathname) router.push(item.href);
   };
 
-  const isActive = (item: Item) => {
-    if (item.href !== pathname && !(item.prefix && pathname.startsWith(`${item.href}/`))) return false;
-    if (item.hash === undefined) return true;
-    if (item.hash === '') return !hash || hash === 'actions';
-    return hash === item.hash;
-  };
+  const isActive = (item: NavItem) => item.href === pathname || (!!item.prefix && pathname.startsWith(`${item.href}/`));
 
   return (
     <>
@@ -118,7 +70,7 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
             type="button"
             aria-label={open ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={open}
-            onPointerDown={(e) => { e.preventDefault(); setOpen((o) => !o); }}
+            onPointerDown={(e) => { e.preventDefault(); setOpen((o) => { if (!o) setMenuOpened(true); return !o; }); }}
             className="relative z-[150] flex h-10 w-10 items-center justify-center rounded-xl border border-primary/10 text-primary transition-all hover:bg-primary/5 focus:outline-none"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
@@ -148,12 +100,12 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
             </div>
             <ScrollArea className="flex-1">
               <div className="space-y-5 px-4 py-5">
-                {groups.map((g) => (
+                {NAV_GROUPS.map((g) => (
                   <div key={g.title}>
                     <p className="mb-1.5 px-3.5 text-[9px] font-black uppercase tracking-[0.28em] text-muted-foreground opacity-70">{g.title}</p>
                     {g.items.map((item) => (
                       <button
-                        key={item.label}
+                        key={item.key}
                         type="button"
                         onClick={() => go(item)}
                         aria-current={isActive(item) ? 'page' : undefined}
@@ -166,7 +118,7 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
                           <item.icon className={cn('h-4 w-4 text-primary group-hover:opacity-100', isActive(item) ? 'opacity-100' : 'opacity-60')} />
                           <span>{item.label}</span>
                         </div>
-                        {!!item.badge && item.badge > 0 && <Badge className="h-5 min-w-5 justify-center bg-destructive px-1.5 text-[9px] text-white">{item.badge}</Badge>}
+                        {!!badges[item.key] && <Badge className="h-5 min-w-5 justify-center bg-destructive px-1.5 text-[9px] text-white">{badges[item.key]}</Badge>}
                       </button>
                     ))}
                   </div>
