@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cumulativeAnchors } from '../cumulative-trend';
+import { cumulativeAnchors, dailyAnchors } from '../cumulative-trend';
 
 const points = (values: number[]) => values.map((value, i) => ({ label: String(i), value }));
 
@@ -16,4 +16,11 @@ test('séries vazias, constantes e aumentos consecutivos preservam os extremos',
   assert.deepEqual(cumulativeAnchors(points([1])), [0]);
   assert.deepEqual(cumulativeAnchors(points([2, 2, 2])), [0, 2]);
   assert.deepEqual(cumulativeAnchors(points([0, 1, 3, 4])), [0, 1, 2, 3]);
+});
+
+test('cadastros isolados têm curvas nos dois lados e preservam os dias de pico', () => {
+  const data = points(Array.from({ length: 90 }, (_, i) => Number(i === 47 || i === 54)));
+  assert.deepEqual(dailyAnchors(data), [0, 36, 47, 50, 54, 65, 89]);
+  assert.deepEqual(dailyAnchors(points([0, 0, 0])), [0, 2]);
+  assert.deepEqual(dailyAnchors(points([2, 0, 1])), [0, 1, 2]);
 });

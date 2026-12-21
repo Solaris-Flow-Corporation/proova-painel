@@ -42,6 +42,7 @@ export type Dashboard = {
   signups: Point[];
   usersCumulative: Point[];
   mrrSeries: Point[];
+  churn: ReturnType<typeof cancellationChurn>;
   activations: number;
   paymentOutcomes: { outcome: string; n: number }[];
   refundsInPeriod: number;
@@ -55,7 +56,45 @@ export type Dashboard = {
 
 const ACTIVATION_OUTCOMES = ['activated', 'claimed'];
 
-export function computeDashboard(users: UserLike[], events: EventLike[], refunds: RefundLike[], days: number, now: Date = new Date()): Dashboard {
+// Reconstitui a base paga da Cakto antes do primeiro dia, inclusive planos anuais.
+// Cada cliente da base entra no numerador uma única vez, mesmo após reativação.
+function cancellationChurn(history: EventLike[], days: Date[], now: Date, label: (date: Date) => string) {
+  const active = new Set<string>();
+  const cancelled = new Set<string>();
+  const events = history.flatMap(event => {
+    const uid = event.externalId;
+    const date = toDate(event.createdAt);
+    if (!uid || uid === 'unknown' || !date || date > now) return [];
+    return [{ uid, date, event }];
+  }).sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  let cursor = 0;
+  function advance(end: Date, initial?: Set<string>) {
+    while (cursor < events.length && events[cursor].date < end) {
+      const { uid, event } = events[cursor++];
+      if (event.outcome && ACTIVATION_OUTCOMES.includes(event.outcome)) active.add(uid);
+      if (event.outcome === 'deactivated') {
+        const wasActive = active.delete(uid);
+        if (wasActive && event.eventType === 'subscription_canceled' && initial?.has(uid)) {
+          cancelled.add(uid);
+        }
+      }
+    }
+  }
+
+  advance(days[0]);
+  const initial = new Set(active);
+  const series = initial.size ? days.map(day => {
+    advance(addDays(day, 1), initial);
+    return { label: label(day), value: cancelled.size / initial.size };
+  }) : [];
+  return {
+    initial: initial.size, cancelled: cancelled.size,
+    rate: initial.size ? cancelled.size / initial.size : null, series,
+  };
+}
+
+export function computeDashboard(users: UserLike[], events: EventLike[], refunds: RefundLike[], days: number, now: Date = new Date(), history: EventLike[] = events): Dashboard {
   const today = startOfDay(now);
   const first = addDays(today, -(days - 1));
   const dayList = Array.from({ length: days }, (_, i) => addDays(first, i));
@@ -102,6 +141,7 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   });
 
   return {
+    churn: cancellationChurn(history, dayList, now, label),
     totalUsers: rows.length,
     newUsers: signups.reduce((s, p) => s + p.value, 0),
     paying, starter, gold, enterprise, missing, trial: count('trial'), free: count('free'),

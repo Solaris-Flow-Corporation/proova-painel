@@ -102,3 +102,35 @@ test('reembolsos por semana (30 dias) e por dia (7 dias) somam o total do perío
   assert.equal(w.refundsSeries.length, 7);
   assert.equal(w.refundsSeries.reduce((s, p) => s + p.value, 0), 2);
 });
+
+test('churn acumula cancelamentos únicos da base inicial, inclusive com histórico anterior aos 90 dias', () => {
+  const history = [
+    { externalId: 'a', outcome: 'activated', createdAt: ago(200) },
+    { externalId: 'a', outcome: 'activated', eventType: 'subscription_renewed', createdAt: ago(10) },
+    { externalId: 'b', outcome: 'claimed', createdAt: ago(8) },
+    { externalId: 'c', outcome: 'activated', createdAt: ago(20) },
+    { externalId: 'c', outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(9) },
+    { externalId: 'unknown', outcome: 'activated', createdAt: ago(12) },
+    { externalId: 'novo', outcome: 'activated', createdAt: ago(6, 0) },
+    { externalId: 'novo', outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(5) },
+    { externalId: 'a', outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(4) },
+    { externalId: 'a', outcome: 'activated', createdAt: ago(3) },
+    { externalId: 'a', outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(2) },
+    { externalId: 'b', outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(0, 17) },
+  ];
+  const { churn } = computeDashboard([], [], [], 7, NOW, history.reverse());
+  assert.equal(churn.initial, 2);
+  assert.equal(churn.cancelled, 1);
+  assert.equal(churn.rate, 0.5);
+  assert.deepEqual(churn.series.map(p => p.value), [0, 0, .5, .5, .5, .5, .5]);
+});
+
+test('reembolsos, contestações e cancelamentos ignorados não viram churn', () => {
+  const events = ['refund', 'chargeback', 'subscription_canceled'].flatMap((eventType, i) => [
+    { externalId: String(i), outcome: 'activated', createdAt: ago(31) },
+    { externalId: String(i), outcome: i === 2 ? 'ignored' : 'deactivated', eventType, createdAt: ago(2) },
+  ]);
+  assert.equal(computeDashboard([], events, [], 30, NOW).churn.rate, 0);
+  assert.deepEqual(computeDashboard([], events, [], 90, NOW).churn,
+    { initial: 0, cancelled: 0, rate: null, series: [] });
+});

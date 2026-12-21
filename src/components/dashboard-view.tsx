@@ -80,16 +80,29 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
       </div>
 
       <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
-        <Panel title="Novos cadastros por dia" description={`Últimos ${periodLabel}`}>
-          {m ? <AreaChart key={days} waveLabel="Consultar cadastros por dia" data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
+        <Panel title="Novos cadastros por dia" description={`Últimos ${periodLabel} · Tendência com consulta dos valores diários`}>
+          {m ? <AreaChart key={days} trend="daily" waveLabel="Consultar cadastros por dia" data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Usuários acumulados" description={`Últimos ${periodLabel} · Curva de tendência e pontos com totais reais`}>
-          {m ? <AreaChart key={days} cumulative waveLabel="Consultar usuários acumulados por dia" data={m.usersCumulative} format={n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'usuário' : 'usuários'}`} /> : <Skeleton className="h-52 w-full" />}
+          {m ? <AreaChart key={days} trend="cumulative" waveLabel="Consultar usuários acumulados por dia" data={m.usersCumulative} format={n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'usuário' : 'usuários'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
-        <Panel title="Crescimento do MRR" description="Assinantes atuais somados pela data de ativação do plano. Quem já cancelou não aparece.">
-          {m ? <AreaChart key={days} waveLabel="Consultar MRR por dia" data={m.mrrSeries} format={brl} /> : <Skeleton className="h-52 w-full" />}
+        <Panel title="Crescimento do MRR" description="Tendência dos assinantes atuais pela data de ativação. Quem já cancelou não aparece.">
+          {m ? <AreaChart key={days} trend="cumulative" waveLabel="Consultar MRR por dia" data={m.mrrSeries} format={brl} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
-        <Panel title="Distribuição por plano" description="Todos os usuários cadastrados">
+        <Panel title="Taxa de churn por cancelamento" description={`Tendência acumulada em ${periodLabel} · Assinantes da Cakto ativos no início do período`}>
+          {!m ? <Skeleton className="h-52 w-full" /> : m.churn.rate === null ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Sem assinantes ativos identificados no início do período.</p>
+          ) : (
+            <>
+              <div className="mb-2 flex items-baseline gap-3">
+                <strong className="text-xl tabular-nums">{pct(m.churn.rate, 2)}</strong>
+                <span className="text-xs text-muted-foreground">Cancelamentos na base inicial · {m.churn.cancelled} de {m.churn.initial}</span>
+              </div>
+              <AreaChart key={days} trend="cumulative" waveLabel="Consultar churn acumulado por dia" data={m.churn.series} format={v => pct(v, 2)} />
+            </>
+          )}
+        </Panel>
+        <Panel className="lg:col-span-2" title="Distribuição por plano" description="Todos os usuários cadastrados">
           {m ? (
             <Donut
               centerLabel="usuários" centerValue={String(m.totalUsers)}

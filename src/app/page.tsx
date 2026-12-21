@@ -40,18 +40,18 @@ export default function VisaoGeralPage() {
   const { data: events, loading: eventsLoading, error: eventError } = useCollection<any>(eventsQuery);
   const { data: refunds, loading: refundsLoading } = useCollection<any>(refundsQuery);
 
-  const { index, charges, error } = useBilling(db, verified && !!user, users);
+  const { index, charges, history, error } = useBilling(db, verified && !!user, users, true);
   const ready = !!index && !!charges && verified && !usersLoading && !eventsLoading && !refundsLoading && !!users;
   const m = useMemo(() => {
-    if (!users || !index || !charges || !events) return null;
+    if (!users || !index || !charges || !history || !events) return null;
     const now = new Date();
     const start = new Date(now);
     start.setHours(0, 0, 0, 0);
     start.setDate(start.getDate() - days + 1);
     const sales = totals(events.filter(e => e.createdAt?.toDate?.() >= start), index.charge);
     const accounts = users.map(u => ({ ...u, charge: charges.get(u.id) }));
-    return { ...computeDashboard(accounts, events, refunds || [], days, now), sales };
-  }, [users, events, refunds, days, index, charges]);
+    return { ...computeDashboard(accounts, events, refunds || [], days, now, history), sales };
+  }, [users, events, refunds, days, index, charges, history]);
 
   if (loading) return <PageSkeleton />;
   if (denied) notFound();

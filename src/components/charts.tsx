@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { cumulativeAnchors } from '@/lib/cumulative-trend';
+import { cumulativeAnchors, dailyAnchors } from '@/lib/cumulative-trend';
 import { cn } from '@/lib/utils';
 import type { Point } from '@/lib/painel-metrics';
 
@@ -29,12 +29,12 @@ function XLabels({ data }: { data: Point[] }) {
 }
 
 /** Linha com área preenchida. `format` formata o valor mostrado no topo e nas dicas. */
-export function AreaChart({ data, format = (v) => String(v), className, waveLabel, cumulative = false }: { data: Point[]; cumulative?: boolean; waveLabel?: string; format?: (v: number) => string; className?: string }) {
+export function AreaChart({ data, format = (v) => String(v), className, waveLabel, trend }: { data: Point[]; trend?: 'cumulative' | 'daily'; waveLabel?: string; format?: (v: number) => string; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.value));
   const { x, y } = scale(data, max);
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected === null ? null : data[selected];
-  const indices = cumulative ? cumulativeAnchors(data) : data.map((_, i) => i);
+  const indices = trend === 'cumulative' ? cumulativeAnchors(data) : trend === 'daily' ? dailyAnchors(data) : data.map((_, i) => i);
   const line = indices.map((i, k) => {
     const end = `${x(i).toFixed(2)},${y(data[i].value).toFixed(2)}`;
     if (!k) return 'M' + end;
