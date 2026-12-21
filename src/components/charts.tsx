@@ -28,7 +28,7 @@ function XLabels({ data }: { data: Point[] }) {
 }
 
 /** Linha com área preenchida. `format` formata o valor mostrado no topo e nas dicas. */
-export function AreaChart({ data, format = (v) => String(v), className, wave = false }: { data: Point[]; wave?: boolean; format?: (v: number) => string; className?: string }) {
+export function AreaChart({ data, format = (v) => String(v), className, waveLabel }: { data: Point[]; waveLabel?: string; format?: (v: number) => string; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.value));
   const { x, y } = scale(data, max);
   const [selected, setSelected] = useState<number | null>(null);
@@ -36,7 +36,7 @@ export function AreaChart({ data, format = (v) => String(v), className, wave = f
   const line = data.map((d, i) => {
     const end = `${x(i).toFixed(2)},${y(d.value).toFixed(2)}`;
     if (!i) return 'M' + end;
-    if (!wave) return 'L' + end;
+    if (!waveLabel) return 'L' + end;
     // Controles horizontais mantêm cada trecho entre os valores dos dois dias.
     const mid = ((x(i - 1) + x(i)) / 2).toFixed(2);
     return `C${mid},${y(data[i - 1].value).toFixed(2)} ${mid},${y(d.value).toFixed(2)} ${end}`;
@@ -44,7 +44,7 @@ export function AreaChart({ data, format = (v) => String(v), className, wave = f
   const area = data.length ? `${line} L${x(data.length - 1).toFixed(1)},${H - PAD} L${x(0).toFixed(1)},${H - PAD} Z` : '';
   const gid = `area${useId().replace(/:/g, '')}`;
   return (
-    <div className={cn('text-primary', className)} role={wave ? 'group' : 'img'} aria-label={`Gráfico de linha, valor máximo ${format(max)}`}>
+    <div className={cn('text-primary', className)} role={waveLabel ? 'group' : 'img'} aria-label={`Gráfico de linha, valor máximo ${format(max)}`}>
       <div className="mb-1 flex justify-between text-[9px] font-medium text-muted-foreground">
         <span>máx. {format(max)}</span>
         {active && <span className="font-bold text-foreground">{active.label} · {format(active.value)}</span>}
@@ -62,7 +62,7 @@ export function AreaChart({ data, format = (v) => String(v), className, wave = f
           ))}
           {area && <path d={area} fill={`url(#${gid})`} />}
           {line && <path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
-          {wave ? data.map((d, i) => d.value > 0 && d.value > (data[i - 1]?.value ?? 0) && d.value >= (data[i + 1]?.value ?? 0) && (
+          {waveLabel ? data.map((d, i) => d.value > 0 && d.value > (data[i - 1]?.value ?? 0) && d.value >= (data[i + 1]?.value ?? 0) && (
             <circle key={i} cx={x(i)} cy={y(d.value)} r="3.5" fill="currentColor" className="stroke-card" strokeWidth="1.5" />
           )) : data.map((d, i) => (
             <circle key={i} cx={x(i)} cy={y(d.value)} r="7" fill="transparent"><title>{`${d.label}: ${format(d.value)}`}</title></circle>
@@ -74,9 +74,9 @@ export function AreaChart({ data, format = (v) => String(v), className, wave = f
             </g>
           )}
         </svg>
-        {wave && data.length > 1 && (
+        {waveLabel && data.length > 1 && (
           <input
-            aria-label="Consultar cadastros por dia"
+            aria-label={waveLabel}
             aria-valuetext={active ? `${active.label}, ${format(active.value)}` : undefined}
             type="range" min={0} max={data.length - 1} value={selected ?? 0}
             style={{ left: `${100 * PAD / W}%`, width: `${100 * (W - 2 * PAD) / W}%` }}
