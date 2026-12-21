@@ -9,7 +9,6 @@ import { AreaChart, BarChart, Donut, HBars } from '@/components/charts';
 export const PERIODS = [{ days: 7, label: '7 dias' }, { days: 30, label: '30 dias' }, { days: 90, label: '90 dias' }] as const;
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brlShort = (n: number) => (n >= 1000 ? `R$ ${(n / 1000).toFixed(1).replace('.', ',')} mil` : brl(n));
 const pct = (n: number | null, digits = 1) => (n === null ? '—' : `${(n * 100).toFixed(digits).replace('.', ',')}%`);
 
 const OUTCOME_LABEL: Record<string, { label: string; className: string }> = {
@@ -82,13 +81,13 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
 
       <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
         <Panel title="Novos cadastros por dia" description={`Últimos ${periodLabel}`}>
-          {m ? <AreaChart key={days} wave data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
+          {m ? <AreaChart key={days} waveLabel="Consultar cadastros por dia" data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Usuários acumulados" description={`Total de usuários ao longo dos últimos ${periodLabel}`}>
-          {m ? <AreaChart data={m.usersCumulative} /> : <Skeleton className="h-52 w-full" />}
+          {m ? <AreaChart key={days} waveLabel="Consultar usuários acumulados por dia" data={m.usersCumulative} format={n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'usuário' : 'usuários'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Crescimento do MRR" description="Assinantes atuais somados pela data de ativação do plano. Quem já cancelou não aparece.">
-          {m ? <AreaChart data={m.mrrSeries} format={brlShort} /> : <Skeleton className="h-52 w-full" />}
+          {m ? <AreaChart key={days} waveLabel="Consultar MRR por dia" data={m.mrrSeries} format={brl} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Distribuição por plano" description="Todos os usuários cadastrados">
           {m ? (
