@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, limit, orderBy, query, Timestamp, where } from 'firebase/firestore';
 import { useCollection } from '@/firebase';
 import { useAdminGate } from '@/hooks/use-admin-gate';
+import { useBilling } from '@/hooks/use-billing';
+import { totals } from '@/lib/billing';
 import { computeDashboard } from '@/lib/painel-metrics';
 import { DashboardView } from '@/components/dashboard-view';
 import { PainelShell } from '@/components/painel-shell';
@@ -31,22 +33,32 @@ export default function VisaoGeralPage() {
   }, []);
 
   const usersQuery = useMemo(() => (db && user && verified ? query(collection(db, 'users'), where('isAdmin', '==', false)) : null), [db, user, verified]);
-  const eventsQuery = useMemo(() => (db && user && verified ? query(collection(db, 'payment_events'), where('createdAt', '>=', sinceTs), orderBy('createdAt', 'desc'), limit(1000)) : null), [db, user, verified, sinceTs]);
+  const eventsQuery = useMemo(() => (db && user && verified ? query(collection(db, 'payment_events'), where('createdAt', '>=', sinceTs), orderBy('createdAt', 'desc')) : null), [db, user, verified, sinceTs]);
   const refundsQuery = useMemo(() => (db && user && verified ? query(collection(db, 'refund_requests'), where('createdAt', '>=', sinceTs), orderBy('createdAt', 'desc'), limit(1000)) : null), [db, user, verified, sinceTs]);
 
   const { data: users, loading: usersLoading } = useCollection<any>(usersQuery);
-  const { data: events, loading: eventsLoading } = useCollection<any>(eventsQuery);
+  const { data: events, loading: eventsLoading, error: eventError } = useCollection<any>(eventsQuery);
   const { data: refunds, loading: refundsLoading } = useCollection<any>(refundsQuery);
 
-  const ready = verified && !usersLoading && !eventsLoading && !refundsLoading && !!users;
-  const m = useMemo(() => (users ? computeDashboard(users, events || [], refunds || [], days) : null), [users, events, refunds, days]);
+  const { index, charges, error } = useBilling(db, verified && !!user, users);
+  const ready = !!index && !!charges && verified && !usersLoading && !eventsLoading && !refundsLoading && !!users;
+  const m = useMemo(() => {
+    if (!users || !index || !charges || !events) return null;
+    const now = new Date();
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - days + 1);
+    const sales = totals(events.filter(e => e.createdAt?.toDate?.() >= start), index.charge);
+    const accounts = users.map(u => ({ ...u, charge: charges.get(u.id) }));
+    return { ...computeDashboard(accounts, events, refunds || [], days, now), sales };
+  }, [users, events, refunds, days, index, charges]);
 
   if (loading) return <PageSkeleton />;
   if (denied) notFound();
 
   return (
-    <PainelShell title="Visão geral" description="Números do negócio em tempo real. Os valores de MRR usam o preço de tabela de cada plano.">
-      <DashboardView m={m} ready={ready} days={days} onDaysChange={setDays} />
+    <PainelShell title="Visão geral" description="Números do negócio em tempo real. Vendas do período e receita das assinaturas atuais.">
+      {error || eventError ? <p role="alert">Não foi possível ler campanhas ou pagamentos. Confira as permissões do Firestore.</p> : <DashboardView m={m} ready={ready} days={days} onDaysChange={setDays} />}
     </PainelShell>
   );
 }

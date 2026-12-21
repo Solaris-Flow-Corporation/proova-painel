@@ -1,18 +1,9 @@
-/**
- * Métricas do dashboard (Visão geral). Funções puras, sem Firestore: recebem as listas já lidas.
- * MRR = soma do preço de tabela dos planos ativos (Premium e PRO), sem descontar cupons.
- */
+import { monthly, paidPlan, type Charge, type Payment, type Plan } from './billing';
 
-export const PRICE = { free: 0, premium: 59.9, pro: 119.99 } as const;
+export type Tier = 'free' | 'trial' | Plan;
 
-export type Tier = 'free' | 'trial' | 'premium' | 'pro';
-
-/** Plano "pago" vem de gold/enterprise. Teste (trial) é contado à parte e não entra no MRR. */
-export function tierOf(membershipStatus?: string | null): Tier {
-  if (membershipStatus === 'enterprise') return 'pro';
-  if (membershipStatus === 'gold') return 'premium';
-  if (membershipStatus === 'trial') return 'trial';
-  return 'free';
+export function tierOf(status?: string | null): Tier {
+  return status === 'trial' ? 'trial' : paidPlan(status ?? undefined) ?? 'free';
 }
 
 export function toDate(t: any): Date | null {
@@ -26,8 +17,8 @@ export function toDate(t: any): Date | null {
 const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
-export type UserLike = { membershipStatus?: string; createdAt?: any; planActivatedAt?: any };
-export type EventLike = { createdAt?: any; outcome?: string };
+export type UserLike = { charge?: Charge | null; membershipStatus?: string; createdAt?: any; planActivatedAt?: any };
+export type EventLike = Payment;
 export type RefundLike = { createdAt?: any; status?: string };
 
 export type Point = { label: string; value: number };
@@ -36,8 +27,10 @@ export type Dashboard = {
   totalUsers: number;
   newUsers: number;
   paying: number;
-  premium: number;
-  pro: number;
+  starter: number;
+  gold: number;
+  enterprise: number;
+  missing: number;
   trial: number;
   free: number;
   mrr: number;
@@ -68,12 +61,13 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   const dayList = Array.from({ length: days }, (_, i) => addDays(first, i));
   const label = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
-  const rows = users.map((u) => ({ tier: tierOf(u.membershipStatus), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
+  const rows = users.map((u) => ({ charge: u.charge, tier: tierOf(u.membershipStatus), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
   const count = (t: Tier) => rows.filter((r) => r.tier === t).length;
-  const premium = count('premium');
-  const pro = count('pro');
-  const paying = premium + pro;
-  const mrr = premium * PRICE.premium + pro * PRICE.pro;
+  const starter = count('starter'), gold = count('gold'), enterprise = count('enterprise');
+  const payingRows = rows.filter(r => paidPlan(r.tier));
+  const paying = payingRows.length;
+  const missing = payingRows.filter(r => r.charge?.cents == null).length;
+  const mrr = payingRows.reduce((sum, r) => sum + monthly(r.charge), 0);
 
   const createdBefore = (d: Date) => rows.filter((r) => r.created && r.created < d).length;
   const signups = dayList.map((d) => {
@@ -85,11 +79,10 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
 
   // MRR ao longo do tempo: assinantes ATUAIS somados pela data em que o plano foi ativado.
   // Não enxerga quem já cancelou; sem data de ativação usa a de cadastro.
-  const payingRows = rows.filter((r) => r.tier === 'premium' || r.tier === 'pro');
   const activatedAt = (r: (typeof rows)[number]) => r.activated || r.created || new Date(0);
   const mrrSeries = dayList.map((d) => {
     const end = addDays(d, 1);
-    return { label: label(d), value: Math.round(payingRows.filter((r) => activatedAt(r) < end).reduce((s, r) => s + PRICE[r.tier as 'premium' | 'pro'], 0) * 100) / 100 };
+    return { label: label(d), value: Math.round(payingRows.filter((r) => activatedAt(r) < end).reduce((s, r) => s + monthly(r.charge), 0) * 100) / 100 };
   });
 
   const inWindow = (t: any) => { const d = toDate(t); return !!d && d >= first && d < addDays(today, 1); };
@@ -111,7 +104,7 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   return {
     totalUsers: rows.length,
     newUsers: signups.reduce((s, p) => s + p.value, 0),
-    paying, premium, pro, trial: count('trial'), free: count('free'),
+    paying, starter, gold, enterprise, missing, trial: count('trial'), free: count('free'),
     mrr: Math.round(mrr * 100) / 100,
     arr: Math.round(mrr * 12 * 100) / 100,
     arpu: paying ? Math.round((mrr / paying) * 100) / 100 : 0,

@@ -65,7 +65,7 @@ export default function ReembolsosPage() {
                       <div className="flex flex-col">
                         <span className="font-bold text-xs">{r.companyName || '—'}</span>
                         <span className="text-[10px] text-muted-foreground break-all">{r.email}</span>
-                        <span className="text-[9px] text-muted-foreground uppercase">{r.plan === 'enterprise' ? 'PRO' : 'PREMIUM'}{r.windowUnknown ? ' • conferir prazo' : ''}</span>
+                        <span className="text-[9px] text-muted-foreground uppercase">{r.plan === 'enterprise' ? 'Anual' : r.plan === 'gold' ? 'Mensal' : r.plan}{r.windowUnknown ? ' • conferir prazo' : ''}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-[10px] max-w-[220px] break-words">{r.reason || '—'}</TableCell>

@@ -6,7 +6,7 @@ import { ppPlanOf } from '@/lib/pp-plans';
 
 export const runtime = 'nodejs';
 
-const PLANS = ['base', 'lead', 'gold', 'enterprise', 'trial', 'expired'];
+const PLANS = ['base', 'lead', 'starter', 'gold', 'enterprise', 'trial', 'expired'];
 
 /**
  * Muda o plano de um usuário e copia o plano para as empresas dele (businesses/{id}.ownerPlan / ownerLocked),
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const u = (await ref.get()).data() || {};
     const trialMs = u.trialEndsAt?.toMillis?.();
     const locked = u.isAdmin === true ? false
-      : plan === 'gold' || plan === 'enterprise' ? false
+      : plan === 'starter' || plan === 'gold' || plan === 'enterprise' ? false
       : plan === 'trial' ? !(trialMs && trialMs > Date.now())
       : true;
     const fields = { ownerPlan: ppPlanOf(plan), ownerLocked: locked };

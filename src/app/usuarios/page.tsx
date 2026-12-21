@@ -144,7 +144,7 @@ export default function UsuariosPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary" className="text-[8px] font-black uppercase text-primary">{u.membershipStatus === 'enterprise' ? 'PRO' : u.membershipStatus === 'gold' ? 'PREMIUM' : u.membershipStatus}</Badge>
+                      <Badge variant="secondary" className="text-[8px] font-black uppercase text-primary">{u.membershipStatus === 'enterprise' ? 'Anual' : u.membershipStatus === 'gold' ? 'Mensal' : u.membershipStatus}</Badge>
                     </TableCell>
                     <TableCell>
                       <div className="w-20">
@@ -175,8 +175,9 @@ export default function UsuariosPage() {
                 <SelectTrigger className="h-12 rounded-xl"><SelectValue placeholder="Selecione o plano" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="base">Base (legado)</SelectItem>
-                  <SelectItem value="gold">Proova AI Premium</SelectItem>
-                  <SelectItem value="enterprise">Proova AI PRO</SelectItem>
+                  <SelectItem value="starter">Starter</SelectItem>
+                  <SelectItem value="gold">Mensal</SelectItem>
+                  <SelectItem value="enterprise">Anual</SelectItem>
                   <SelectItem value="expired">Expirado (teste encerrado)</SelectItem>
                 </SelectContent>
               </Select>

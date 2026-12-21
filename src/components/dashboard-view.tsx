@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { PRICE, type Dashboard } from '@/lib/painel-metrics';
+import type { totals } from '@/lib/billing';
+import { type Dashboard } from '@/lib/painel-metrics';
 import { AreaChart, BarChart, Donut, HBars } from '@/components/charts';
 
 export const PERIODS = [{ days: 7, label: '7 dias' }, { days: 30, label: '30 dias' }, { days: 90, label: '90 dias' }] as const;
@@ -49,7 +50,7 @@ function Panel({ title, description, children, className }: { title: string; des
 
 
 /** Parte visual do dashboard da Visão geral: recebe as métricas prontas (ou null enquanto carrega). */
-export function DashboardView({ m, ready, days, onDaysChange }: { m: Dashboard | null; ready: boolean; days: number; onDaysChange: (d: number) => void }) {
+export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard & { sales: ReturnType<typeof totals> }) | null; ready: boolean; days: number; onDaysChange: (d: number) => void }) {
   const periodLabel = PERIODS.find((p) => p.days === days)!.label;
   return (
     <>
@@ -65,10 +66,14 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: Dashboard |
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        <Kpi loading={!ready} title="Vendas brutas" value={m ? brl(m.sales.gross) : ''} hint={periodLabel} href="/pagamentos" />
+        <Kpi loading={!ready} title="Lançamento" value={m ? brl(m.sales.launch) : ''} hint="Vendas da campanha" />
+        <Kpi loading={!ready} title="Preço normal" value={m ? brl(m.sales.regular) : ''} hint="Valores dos pagamentos" />
+        <Kpi loading={!ready} title="Sem valor identificado" value={m ? String(m.sales.missing) : ''} hint={m ? `Vendas no período · ${m.missing} assinaturas sem valor no MRR` : ''} />
         <Kpi loading={!ready} title="MRR" value={m ? brl(m.mrr) : ''} hint="Receita mensal recorrente" href="/growth" highlight />
         <Kpi loading={!ready} title="ARR" value={m ? brl(m.arr) : ''} hint="MRR × 12" href="/growth" highlight />
         <Kpi loading={!ready} title="Usuários" value={m ? String(m.totalUsers) : ''} hint={m ? `+${m.newUsers} nos últimos ${periodLabel}` : undefined} href="/usuarios" />
-        <Kpi loading={!ready} title="Assinantes pagantes" value={m ? String(m.paying) : ''} hint={m ? `${m.premium} Premium · ${m.pro} PRO${m.trial ? ` · ${m.trial} em teste` : ''}` : undefined} href="/usuarios" />
+        <Kpi loading={!ready} title="Assinantes pagantes" value={m ? String(m.paying) : ''} hint={m ? `${m.starter} Starter · ${m.gold} Mensal · ${m.enterprise} Anual${m.trial ? ` · ${m.trial} em teste` : ''}` : undefined} href="/usuarios" />
         <Kpi loading={!ready} title="Conversão para pago" value={m ? pct(m.conversion) : ''} hint="Pagantes ÷ usuários" />
         <Kpi loading={!ready} title="Ticket médio" value={m ? brl(m.arpu) : ''} hint="MRR ÷ assinantes pagantes" />
         <Kpi loading={!ready} title="Taxa de reembolso" value={m ? pct(m.refundRate) : ''} hint={m ? (m.refundRate === null ? `Sem ativações em ${periodLabel}` : `${m.refundsInPeriod} pedido(s) ÷ ${m.activations} ativação(ões)`) : undefined} href="/reembolsos" />
@@ -90,8 +95,9 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: Dashboard |
             <Donut
               centerLabel="usuários" centerValue={String(m.totalUsers)}
               slices={[
-                { label: 'PRO', value: m.pro, className: 'text-primary' },
-                { label: 'Premium', value: m.premium, className: 'text-orange-300' },
+                { label: 'Starter', value: m.starter, className: 'text-amber-500' },
+                { label: 'Anual', value: m.enterprise, className: 'text-primary' },
+                { label: 'Mensal', value: m.gold, className: 'text-orange-300' },
                 { label: 'Em teste', value: m.trial, className: 'text-sky-400' },
                 { label: 'Sem plano ativo', value: m.free, className: 'text-muted-foreground/40' },
               ]}
@@ -111,7 +117,7 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: Dashboard |
       </div>
 
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        MRR = Premium {'×'} {brl(PRICE.premium)} + PRO {'×'} {brl(PRICE.pro)}, sem descontar cupons. Contas com plano liberado manualmente (cortesia, teste interno) também contam. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
+        Vendas brutas incluem o valor integral do Anual antes de reembolsos. No MRR, o Anual entra dividido por 12. Valores não identificados ficam fora das somas. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
       </p>
     </>
   );

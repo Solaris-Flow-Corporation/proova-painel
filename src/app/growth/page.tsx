@@ -14,12 +14,12 @@ import { PageSkeleton } from '@/components/page-skeleton';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
-import { ppPlanOf } from '@/lib/pp-plans';
-import { PRICE } from '@/lib/painel-metrics';
+import { useBilling } from '@/hooks/use-billing';
+import { labels, monthly, paidPlan, LAUNCH_CENTS } from '@/lib/billing';
 import { FUNNEL } from '@/lib/analytics-events';
 import { disableTracking } from '@/lib/track';
 
-const PLAN_LABEL = { free: 'Sem plano', premium: 'Premium', pro: 'PRO' } as const;
+const PLAN_LABEL = { free: 'Sem plano', ...labels } as const;
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1).replace('.', ',')}%` : '—');
 
@@ -41,8 +41,9 @@ const PERIODS = [
 const DESTINATIONS = [
   { id: 'home', label: 'Página inicial', path: '/' },
   { id: 'pricing', label: 'Todos os planos', path: '/pricing' },
-  { id: 'premium', label: 'Plano Premium', path: '/pricing?plan=gold' },
-  { id: 'pro', label: 'Plano PRO', path: '/pricing?plan=pro' },
+  { id: 'starter', label: 'Plano Starter', path: '/pricing?plan=starter' },
+  { id: 'gold', label: 'Plano Mensal', path: '/pricing?plan=gold' },
+  { id: 'enterprise', label: 'Plano Anual', path: '/pricing?plan=enterprise' },
   { id: 'signup', label: 'Cadastro', path: '/signup' },
 ];
 
@@ -68,6 +69,7 @@ export default function AdminGrowthPage() {
 
   const usersQuery = useMemo(() => (db && user && isAdmin ? query(collection(db, 'users'), where('isAdmin', '==', false)) : null), [db, user, isAdmin]);
   const { data: rawUsers, loading } = useCollection(usersQuery);
+  const { charges, error: billingError } = useBilling(db, !!user && isAdmin, rawUsers);
   // Marcos do funil ficam na empresa; juntamos às pessoas (vale se QUALQUER empresa dela chegou lá).
   const bizQuery = useMemo(() => (db && user && isAdmin ? collection(db, 'businesses') : null), [db, user, isAdmin]);
   const { data: bizList } = useCollection(bizQuery);
@@ -102,32 +104,33 @@ export default function AdminGrowthPage() {
     const since = days ? Date.now() - days * 86400000 : 0;
 
     const rows = all.map((u) => {
-      const plan = ppPlanOf(u.membershipStatus) as 'free' | 'premium' | 'pro';
+      const plan = paidPlan(u.membershipStatus) ?? 'free' as const;
       const a = u.attribution;
       return {
-        id: u.id, name: u.name || u.companyName || 'Sem nome', plan,
+        id: u.id, revenue: monthly(charges?.get(u.id)), launch: charges?.get(u.id)?.launch, name: u.name || u.companyName || 'Sem nome', plan,
         created: toDate(u.createdAt), activated: toDate(u.planActivatedAt),
         source: a?.source || 'sem-origem', campaign: a?.campaign || null, medium: a?.medium || null,
       };
     });
 
     const paying = rows.filter((r) => r.plan !== 'free');
-    const mrr = paying.reduce((s, r) => s + PRICE[r.plan], 0);
+    const mrr = paying.reduce((s, r) => s + r.revenue, 0);
     const inPeriod = rows.filter((r) => !since || (r.created && r.created.getTime() >= since));
     const convPaid = inPeriod.filter((r) => r.plan !== 'free');
 
-    const byPlan = (['free', 'premium', 'pro'] as const).map((p) => {
-      const n = rows.filter((r) => r.plan === p).length;
-      return { plan: p, count: n, mrr: n * PRICE[p] };
+    const byPlan = (['free', 'starter', 'gold', 'enterprise'] as const).map((p) => {
+      const active = rows.filter(r => r.plan === p);
+      return { plan: p, count: active.length, launch: active.filter(r => r.launch).length,
+        mrr: active.reduce((sum, r) => sum + r.revenue, 0) };
     });
 
     const key = (r: (typeof rows)[number]) => (groupBy === 'campaign' ? `${r.source}${r.campaign ? ` · ${r.campaign}` : ''}` : r.source);
-    const map = new Map<string, { key: string; signups: number; paid: number; premium: number; pro: number; mrr: number }>();
+    const map = new Map<string, { key: string; signups: number; paid: number; starter: number; gold: number; enterprise: number; mrr: number }>();
     inPeriod.forEach((r) => {
       const k = key(r);
-      const e = map.get(k) || { key: k, signups: 0, paid: 0, premium: 0, pro: 0, mrr: 0 };
+      const e = map.get(k) || { key: k, signups: 0, paid: 0, starter: 0, gold: 0, enterprise: 0, mrr: 0 };
       e.signups += 1;
-      if (r.plan !== 'free') { e.paid += 1; e.mrr += PRICE[r.plan]; if (r.plan === 'premium') e.premium += 1; else e.pro += 1; }
+      if (r.plan !== 'free') { e.paid += 1; e.mrr += r.revenue; e[r.plan] += 1; }
       map.set(k, e);
     });
     const sources = [...map.values()].sort((a, b) => b.mrr - a.mrr || b.signups - a.signups);
@@ -155,7 +158,7 @@ export default function AdminGrowthPage() {
       firstFeedback: cohort.filter((u) => !!u.firstFeedbackAt || (u.testimonialsCount || 0) > 0).length,
     };
     return { activation, total: rows.length, mrr, paying: paying.length, inPeriod: inPeriod.length, convPaid: convPaid.length, byPlan, sources, daily, recentPaying, tracked };
-  }, [users, period, groupBy]);
+  }, [users, period, groupBy, charges]);
 
   // ---------- funil de visitas (analytics próprio) ----------
   const funnel = useMemo(() => {
@@ -206,6 +209,8 @@ export default function AdminGrowthPage() {
   if (!user || !isAdmin) notFound();
 
   const maxDaily = Math.max(1, ...stats.daily.map((d) => d.n));
+  if (billingError) return <p role="alert">Não foi possível carregar campanhas ou pagamentos.</p>;
+  if (!charges) return <PageSkeleton />;
   const maxMrr = Math.max(1, ...stats.byPlan.map((p) => p.mrr));
 
   return (
@@ -268,7 +273,7 @@ export default function AdminGrowthPage() {
                       <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{s.paid}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Pagantes</p></div>
                       <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{pct(s.paid, s.signups)}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Conversão</p></div>
                     </div>
-                    {s.paid > 0 && <p className="text-[10px] text-muted-foreground font-medium">{s.premium} Premium · {s.pro} PRO</p>}
+                    {s.paid > 0 && <p className="text-[10px] text-muted-foreground font-medium">{s.starter} Starter · {s.gold} Mensal · {s.enterprise} Anual</p>}
                   </li>
                 ))}
               </ul>
@@ -283,7 +288,7 @@ export default function AdminGrowthPage() {
                     <tr key={s.key} className="border-b last:border-0">
                       <td className="py-2.5 pr-3 font-bold capitalize">{s.key === 'sem-origem' ? 'Sem origem (antes do rastreio)' : s.key}</td>
                       <td className="py-2.5 px-2 text-right tabular-nums">{s.signups}</td>
-                      <td className="py-2.5 px-2 text-right tabular-nums">{s.paid}{s.paid > 0 && <span className="text-[10px] text-muted-foreground"> ({s.premium}P·{s.pro}PRO)</span>}</td>
+                      <td className="py-2.5 px-2 text-right tabular-nums">{s.paid}{s.paid > 0 && <span className="text-[10px] text-muted-foreground"> ({s.starter} Starter · {s.gold} Mensal · {s.enterprise} Anual)</span>}</td>
                       <td className="py-2.5 px-2 text-right tabular-nums">{pct(s.paid, s.signups)}</td>
                       <td className="py-2.5 pl-2 text-right font-black tabular-nums">{brl(s.mrr)}</td>
                     </tr>
@@ -300,10 +305,11 @@ export default function AdminGrowthPage() {
               {stats.byPlan.map((p) => (
                 <div key={p.plan} className="space-y-1.5">
                   <div className="flex justify-between text-xs font-bold"><span>{PLAN_LABEL[p.plan]} <span className="text-muted-foreground font-medium">· {p.count} conta(s)</span></span><span className="tabular-nums">{brl(p.mrr)}</span></div>
+                  {p.plan !== 'free' && <p className="text-xs text-muted-foreground">{p.launch} no lançamento · {brl(LAUNCH_CENTS[p.plan] / 100)} por {p.plan === 'enterprise' ? 'ano' : 'mês'}</p>}
                   <div className="h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-primary" style={{ width: `${(p.mrr / maxMrr) * 100}%` }} /></div>
                 </div>
               ))}
-              <p className="text-[11px] text-muted-foreground font-medium pt-2">Preços: Premium {brl(PRICE.premium)} · PRO {brl(PRICE.pro)}. Contas com plano ativo, sem descontar cupons.</p>
+              <p className="text-[11px] text-muted-foreground font-medium pt-2">O Anual entra dividido por 12. Assinaturas sem valor identificado ficam fora do MRR.</p>
             </CardContent>
           </Card>
         </div>

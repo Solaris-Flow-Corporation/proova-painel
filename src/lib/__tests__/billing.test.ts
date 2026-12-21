@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { billingIndex, monthly, totals } from '../billing';
+import { computeDashboard } from '../painel-metrics';
+import { ppPlanOf } from '../pp-plans';
+
+const orders = (['starter', 'gold', 'enterprise'] as const).map(plan => ({
+  plan, active: true, order: 'order-' + plan, subscription: 'sub-' + plan,
+}));
+const events = orders.map(m => ({
+  outcome: 'activated', eventType: 'purchase_approved', externalId: m.plan,
+  payload: { data: { id: m.order, subscription: { id: m.subscription } } },
+}));
+const normal = { externalId: 'customer', eventType: 'purchase_approved', outcome: 'claimed',
+  createdAt: new Date('2026-05-01'), payload: { data: { id: 'normal', amount: '74.50' } } };
+
+test('lançamento separa venda anual integral, MRR e ARR', async () => {
+  const index = billingIndex(orders, events);
+  const users = await Promise.all(orders.map(async m => {
+    const user = { id: m.plan, membershipStatus: m.plan, caktoSubscriptionId: m.subscription };
+    return { ...user, charge: await index.current(user) };
+  }));
+  const d = computeDashboard(users, events, [], 7);
+  assert.deepEqual(users.map(u => u.charge?.cents), [1999, 4949, 49499]);
+  assert.deepEqual([d.starter, d.gold, d.enterprise, d.paying], [1, 1, 1, 3]);
+  assert.equal(d.mrr, 110.73);
+  assert.equal(d.arr, 1328.75);
+  assert.deepEqual(totals([...events, normal, normal, { ...normal, outcome: 'deactivated' }], index.charge),
+    { launch: 564.47, regular: 74.5, gross: 638.97, missing: 0 });
+});
+
+test('o último pagamento normal define o MRR, sem preço de tabela ou duplicação', async () => {
+  const old = { ...normal, createdAt: new Date('2026-04-01'), payload: { data: { id: 'old', amount: 89.99 } } };
+  const index = billingIndex([], [normal, old]);
+  assert.equal(monthly(await index.current({ id: 'customer', membershipStatus: 'gold' })), 74.5);
+  assert.equal(totals([normal, old], index.charge).regular, 164.49);
+  assert.equal(totals([{ outcome: 'activated' }], index.charge).missing, 1);
+  assert.equal(await index.current({ membershipStatus: 'trial' }), null);
+});
+
+test('cancelamento preserva histórico e troca de assinatura não herda desconto', async () => {
+  const index = billingIndex([{ ...orders[0], active: false }], events);
+  assert.equal(index.charge(events[0]).launch, true);
+  assert.equal((await index.current({ id: 'starter', membershipStatus: 'starter' }))?.cents, null);
+  assert.equal((await billingIndex(orders, events).current({ id: 'starter', membershipStatus: 'starter', caktoSubscriptionId: 'new' }))?.launch, false);
+});
+
+test('identidade da campanha sem assinatura usa SHA-256 como no projeto principal', async () => {
+  const uid = createHash('sha256').update('customer').digest('hex');
+  const index = billingIndex([{ uid, active: true, plan: 'gold' }], []);
+  assert.equal((await index.current({ id: 'customer', membershipStatus: 'gold' }))?.cents, 4949);
+  assert.equal((await index.current({ id: 'other', membershipStatus: 'gold' }))?.cents, null);
+});
+
+test('plano da empresa segue os níveis do projeto principal', () => {
+  assert.deepEqual(['starter','gold','enterprise'].map(ppPlanOf), ['premium','pro','pro']);
+});
+
+test('renovações da campanha somam uma vez por pedido, sem incluir estornos', () => {
+  const { charge } = billingIndex(orders, []);
+  const renewal = { ...events[1], eventType: 'subscription_renewed',
+    payload: { data: { id: 'renewal', subscription: { id: orders[1].subscription } } } };
+  const refund = { ...normal, eventType: 'refund', outcome: 'deactivated' };
+  assert.equal(totals([events[1], renewal, renewal, refund], charge).gross, 98.98);
+});
+
+test('pagamento resgatado antes da ativação e valor explícito em centavos', async () => {
+  const e = { ...normal, payload: { data: { amountCents: 89999 } } };
+  const newer = { ...normal, createdAt: new Date('2026-06-01'), productName: 'Starter' };
+  const index = billingIndex([], [e, newer]);
+  const charge = await index.current({ id: normal.externalId, membershipStatus: 'enterprise', planActivatedAt: new Date('2026-05-05') });
+  assert.equal(charge?.cents, 89999);
+});
