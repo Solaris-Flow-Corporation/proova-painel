@@ -7,26 +7,38 @@ export function paidPlan(value?: string): Plan | null {
 
 type Member = { plan: Plan; active: boolean; subscription?: string; order?: string; uid?: string; email?: string };
 export type Payment = {
-  id?: string; externalId?: string; outcome?: string; createdAt?: any; eventType?: string;
+  id?: string; externalId?: string; outcome?: string; createdAt?: any; eventType?: string; reason?: string;
   amount?: unknown; amountCents?: number; productName?: string;
   payload?: { data?: { id?: string; refId?: string; subscription?: { id?: string };
-    amount?: unknown; amountCents?: number; offer?: { name?: string }; product?: { name?: string } } };
+    currency?: string; amount?: unknown; amountCents?: number; offer?: { name?: string; currency?: string }; product?: { name?: string } } };
 };
 export type Subscriber = { id?: string; membershipStatus?: string; caktoSubscriptionId?: string;
   email?: string; billingEmail?: string; planActivatedAt?: any };
 export type Charge = { cents: number | null; launch: boolean; plan: Plan | null };
 
-function amount(e: Payment) {
+// O webhook preserva data.amount na moeda do produto, já com desconto.
+// Campos legados e tabela da campanha só se aplicam quando a cobrança não veio no payload.
+function amount(e: Payment, fallback: number | null = null) {
   const data = e.payload?.data;
-  const cents = data?.amountCents ?? e.amountCents;
-  if (cents != null) return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
-  const raw = String(data?.amount ?? e.amount ?? '').trim().replace(',', '.');
+  const currency = data?.currency ?? data?.offer?.currency;
+  if (currency != null && currency !== 'BRL') return null;
+  const hasAmount = data && 'amount' in data;
+  if (!hasAmount) {
+    const cents = data?.amountCents ?? e.amountCents;
+    if (cents != null) return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
+    if (e.amount === undefined) return fallback;
+  }
+  const charged = hasAmount ? data.amount : e.amount;
+  if (typeof charged !== 'number' && typeof charged !== 'string') return null;
+  const raw = String(charged).trim().replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
   const value = Math.round(Number(raw) * 100);
   return Number.isSafeInteger(value) ? value : null;
 }
 
 function eventPlan(e: Payment) {
+  const plan = paidPlan(e.reason);
+  if (plan) return plan;
   const data = e.payload?.data;
   const name = [data?.offer?.name, data?.product?.name, e.productName].join(' ');
   if (/\b(starter|inicial)\b/i.test(name)) return 'starter';
@@ -54,7 +66,7 @@ export function billingIndex(members: Member[], events: Payment[]) {
   function charge(e: Payment): Charge {
     // Uma venda histórica continua promocional mesmo após cancelamento.
     const m = member(e);
-    return m ? { plan: m.plan, cents: LAUNCH_CENTS[m.plan], launch: true }
+    return m ? { plan: m.plan, cents: amount(e, LAUNCH_CENTS[m.plan]), launch: true }
       : { plan: eventPlan(e), cents: amount(e), launch: false };
   }
 
@@ -87,7 +99,10 @@ export function billingIndex(members: Member[], events: Payment[]) {
         m = candidates.find(x => (uid && x.uid === uid) || (!x.uid && x.email && (x.email === email || x.email === billing)));
       }
     }
-    if (m?.active && m.plan === plan) return { plan, launch: true, cents: LAUNCH_CENTS[plan] };
+    if (m?.active && m.plan === plan) {
+      const cents = matching ? amount(matching, LAUNCH_CENTS[plan]) : LAUNCH_CENTS[plan];
+      return { plan, launch: true, cents };
+    }
     return { plan, launch: false, cents: matching && !member(matching) ? amount(matching) : null };
   }
   return { charge, current };

@@ -72,3 +72,28 @@ test('pagamento resgatado antes da ativação e valor explícito em centavos', a
   const charge = await index.current({ id: normal.externalId, membershipStatus: 'enterprise', planActivatedAt: new Date('2026-05-05') });
   assert.equal(charge?.cents, 89999);
 });
+
+test('Cakto usa o plano da ativação e o valor cobrado em reais, inclusive com desconto', async () => {
+  const payment = { ...normal, outcome: 'activated', reason: 'gold', productName: 'Starter',
+    amountCents: 9999, payload: { data: { id: 'sale', amount: 72.49, baseAmount: 89.99,
+      currency: 'BRL', offer: { price: 89.99, name: 'Plano' } } } };
+  const index = billingIndex([], [payment]);
+  assert.deepEqual(index.charge(payment), { plan: 'gold', launch: false, cents: 7249 });
+  assert.equal((await index.current({ id: 'customer', membershipStatus: 'gold' }))?.cents, 7249);
+});
+
+test('campanha identifica a origem da compra e respeita o valor real, inclusive zero', async () => {
+  for (const [amount, cents] of [[39.99, 3999], [0, 0], [null, null]] as const) {
+    const event = { ...events[1], payload: { data: { ...events[1].payload.data, amount, currency: 'BRL' } } };
+    const index = billingIndex(orders, [event]);
+    assert.deepEqual(index.charge(event), { plan: 'gold', launch: true, cents });
+    assert.equal((await index.current({ id: 'gold', membershipStatus: 'gold' }))?.cents, cents);
+  }
+});
+
+test('moeda estrangeira e cobrança nula ficam fora dos totais em reais', () => {
+  const index = billingIndex(orders, []);
+  const usd = { ...events[0], payload: { data: { id: orders[0].order, currency: 'USD', amount: 19.99 } } };
+  const absent = { ...normal, payload: { data: { id: 'other', amount: null, baseAmount: 89.99 } } };
+  assert.deepEqual(totals([usd, absent], index.charge), { launch: 0, regular: 0, gross: 0, missing: 2 });
+});
