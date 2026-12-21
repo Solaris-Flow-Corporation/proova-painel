@@ -82,7 +82,7 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
 
       <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
         <Panel title="Novos cadastros por dia" description={`Últimos ${periodLabel}`}>
-          {m ? <BarChart data={m.signups} /> : <Skeleton className="h-52 w-full" />}
+          {m ? <AreaChart key={days} wave data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Usuários acumulados" description={`Total de usuários ao longo dos últimos ${periodLabel}`}>
           {m ? <AreaChart data={m.usersCumulative} /> : <Skeleton className="h-52 w-full" />}

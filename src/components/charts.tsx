@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { Point } from '@/lib/painel-metrics';
 
@@ -28,31 +28,71 @@ function XLabels({ data }: { data: Point[] }) {
 }
 
 /** Linha com área preenchida. `format` formata o valor mostrado no topo e nas dicas. */
-export function AreaChart({ data, format = (v) => String(v), className }: { data: Point[]; format?: (v: number) => string; className?: string }) {
+export function AreaChart({ data, format = (v) => String(v), className, wave = false }: { data: Point[]; wave?: boolean; format?: (v: number) => string; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.value));
   const { x, y } = scale(data, max);
-  const line = data.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(' ');
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = selected === null ? null : data[selected];
+  const line = data.map((d, i) => {
+    const end = `${x(i).toFixed(2)},${y(d.value).toFixed(2)}`;
+    if (!i) return 'M' + end;
+    if (!wave) return 'L' + end;
+    // Controles horizontais mantêm cada trecho entre os valores dos dois dias.
+    const mid = ((x(i - 1) + x(i)) / 2).toFixed(2);
+    return `C${mid},${y(data[i - 1].value).toFixed(2)} ${mid},${y(d.value).toFixed(2)} ${end}`;
+  }).join(' ');
   const area = data.length ? `${line} L${x(data.length - 1).toFixed(1)},${H - PAD} L${x(0).toFixed(1)},${H - PAD} Z` : '';
   const gid = `area${useId().replace(/:/g, '')}`;
   return (
-    <div className={cn('text-primary', className)} role="img" aria-label={`Gráfico de linha, valor máximo ${format(max)}`}>
-      <div className="mb-1 text-[9px] font-medium text-muted-foreground">máx. {format(max)}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-40 w-full overflow-visible">
-        <defs>
-          <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1={PAD} x2={W - PAD} y1={PAD + (H - PAD * 2) * f} y2={PAD + (H - PAD * 2) * f} className="stroke-border" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        ))}
-        {area && <path d={area} fill={`url(#${gid})`} />}
-        {line && <path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
-        {data.map((d, i) => (
-          <circle key={i} cx={x(i)} cy={y(d.value)} r="7" fill="transparent"><title>{`${d.label}: ${format(d.value)}`}</title></circle>
-        ))}
-      </svg>
+    <div className={cn('text-primary', className)} role={wave ? 'group' : 'img'} aria-label={`Gráfico de linha, valor máximo ${format(max)}`}>
+      <div className="mb-1 flex justify-between text-[9px] font-medium text-muted-foreground">
+        <span>máx. {format(max)}</span>
+        {active && <span className="font-bold text-foreground">{active.label} · {format(active.value)}</span>}
+      </div>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-40 w-full overflow-visible">
+          <defs>
+            <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75].map((f) => (
+            <line key={f} x1={PAD} x2={W - PAD} y1={PAD + (H - PAD * 2) * f} y2={PAD + (H - PAD * 2) * f} className="stroke-border" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
+          {area && <path d={area} fill={`url(#${gid})`} />}
+          {line && <path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+          {wave ? data.map((d, i) => d.value > 0 && d.value > (data[i - 1]?.value ?? 0) && d.value >= (data[i + 1]?.value ?? 0) && (
+            <circle key={i} cx={x(i)} cy={y(d.value)} r="3.5" fill="currentColor" className="stroke-card" strokeWidth="1.5" />
+          )) : data.map((d, i) => (
+            <circle key={i} cx={x(i)} cy={y(d.value)} r="7" fill="transparent"><title>{`${d.label}: ${format(d.value)}`}</title></circle>
+          ))}
+          {active && selected !== null && (
+            <g>
+              <line x1={x(selected)} x2={x(selected)} y1={PAD} y2={H - PAD} stroke="currentColor" strokeDasharray="3 4" opacity="0.6" />
+              <circle cx={x(selected)} cy={y(active.value)} r="5" fill="currentColor" className="stroke-card" strokeWidth="2" />
+            </g>
+          )}
+        </svg>
+        {wave && data.length > 1 && (
+          <input
+            aria-label="Consultar cadastros por dia"
+            aria-valuetext={active ? `${active.label}, ${format(active.value)}` : undefined}
+            type="range" min={0} max={data.length - 1} value={selected ?? 0}
+            style={{ left: `${100 * PAD / W}%`, width: `${100 * (W - 2 * PAD) / W}%` }}
+            className="absolute top-0 h-full cursor-crosshair appearance-none bg-transparent focus-visible:outline focus-visible:outline-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-0 [&::-moz-range-thumb]:w-0 [&::-moz-range-thumb]:opacity-0"
+            onFocus={() => setSelected(i => i ?? 0)}
+            onChange={e => setSelected(e.currentTarget.valueAsNumber)}
+            onBlur={() => setSelected(null)}
+            onPointerMove={e => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = (e.clientX - rect.left) / rect.width;
+              setSelected(Math.round(Math.min(1, Math.max(0, ratio)) * (data.length - 1)));
+            }}
+            onPointerLeave={e => { if (e.pointerType === 'mouse' && !e.currentTarget.matches(':focus-visible')) setSelected(null); }}
+          />
+        )}
+      </div>
       <XLabels data={data} />
     </div>
   );
