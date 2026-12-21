@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { cumulativeAnchors } from '@/lib/cumulative-trend';
 import { cn } from '@/lib/utils';
 import type { Point } from '@/lib/painel-metrics';
 
@@ -28,18 +29,19 @@ function XLabels({ data }: { data: Point[] }) {
 }
 
 /** Linha com área preenchida. `format` formata o valor mostrado no topo e nas dicas. */
-export function AreaChart({ data, format = (v) => String(v), className, waveLabel }: { data: Point[]; waveLabel?: string; format?: (v: number) => string; className?: string }) {
+export function AreaChart({ data, format = (v) => String(v), className, waveLabel, cumulative = false }: { data: Point[]; cumulative?: boolean; waveLabel?: string; format?: (v: number) => string; className?: string }) {
   const max = Math.max(0, ...data.map((d) => d.value));
   const { x, y } = scale(data, max);
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected === null ? null : data[selected];
-  const line = data.map((d, i) => {
-    const end = `${x(i).toFixed(2)},${y(d.value).toFixed(2)}`;
-    if (!i) return 'M' + end;
+  const indices = cumulative ? cumulativeAnchors(data) : data.map((_, i) => i);
+  const line = indices.map((i, k) => {
+    const end = `${x(i).toFixed(2)},${y(data[i].value).toFixed(2)}`;
+    if (!k) return 'M' + end;
     if (!waveLabel) return 'L' + end;
-    // Controles horizontais mantêm cada trecho entre os valores dos dois dias.
-    const mid = ((x(i - 1) + x(i)) / 2).toFixed(2);
-    return `C${mid},${y(data[i - 1].value).toFixed(2)} ${mid},${y(d.value).toFixed(2)} ${end}`;
+    const prev = indices[k - 1];
+    const mid = ((x(prev) + x(i)) / 2).toFixed(2);
+    return `C${mid},${y(data[prev].value).toFixed(2)} ${mid},${y(data[i].value).toFixed(2)} ${end}`;
   }).join(' ');
   const area = data.length ? `${line} L${x(data.length - 1).toFixed(1)},${H - PAD} L${x(0).toFixed(1)},${H - PAD} Z` : '';
   const gid = `area${useId().replace(/:/g, '')}`;
