@@ -1,4 +1,4 @@
-import { distributionPlan, monthly, paidPlan, type Charge, type Payment, type Plan } from './billing';
+import { distributionPlan, monthly, paidPlan, refundIndex, type Charge, type Payment, type Plan } from './billing';
 
 export type Tier = 'free' | 'trial' | Plan;
 
@@ -65,18 +65,21 @@ function cancellationChurn(history: EventLike[], days: Date[], now: Date, label:
   const events = history.flatMap(event => {
     const uid = event.externalId;
     const date = toDate(event.createdAt);
-    if (!uid || uid === 'unknown' || !date || date > now) return [];
+    if (!date || date > now) return [];
     return [{ uid, date, event }];
   }).sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  // O reembolso do mesmo pedido pode chegar depois do cancelamento ou sem UID.
+  const refunds = refundIndex(events.map(({ event }) => event));
   let cursor = 0;
   function advance(end: Date, initial?: Set<string>) {
     while (cursor < events.length && events[cursor].date < end) {
       const { uid, event } = events[cursor++];
+      if (!uid || uid === 'unknown') continue;
       if (event.outcome && ACTIVATION_OUTCOMES.includes(event.outcome)) active.add(uid);
       if (event.outcome === 'deactivated') {
         const wasActive = active.delete(uid);
-        if (wasActive && event.eventType === 'subscription_canceled' && initial?.has(uid)) {
+        if (wasActive && event.eventType === 'subscription_canceled' && initial?.has(uid) && !refunds.has(event)) {
           cancelled.add(uid);
         }
       }

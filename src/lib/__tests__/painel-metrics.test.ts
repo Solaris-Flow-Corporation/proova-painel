@@ -134,3 +134,23 @@ test('reembolsos, contestações e cancelamentos ignorados não viram churn', ()
   assert.deepEqual(computeDashboard([], events, [], 90, NOW).churn,
     { initial: 0, cancelled: 0, rate: null, series: [] });
 });
+
+test('churn exclui cancelamentos associados a reembolsos, em qualquer ordem de chegada', () => {
+  const history = ['antes', 'depois', 'status', 'normal'].flatMap(externalId => [
+    { externalId, outcome: 'activated', createdAt: ago(40) },
+    { externalId, outcome: 'deactivated', eventType: 'subscription_canceled', createdAt: ago(4),
+      payload: { data: { id: externalId, refId: 'ref-' + externalId,
+        status: externalId === 'status' ? 'refunded' : 'canceled' } } },
+  ]);
+  const { churn } = computeDashboard([], [], [], 7, NOW, [
+    ...history,
+    { externalId: 'antes', outcome: 'deactivated', eventType: 'refund', createdAt: ago(5),
+      payload: { data: { id: 'antes' } } },
+    { externalId: 'depois', outcome: 'ignored', eventType: 'refund', createdAt: ago(1),
+      payload: { data: { refId: 'ref-depois' } } },
+    { externalId: 'normal', outcome: 'ignored', eventType: 'refund', createdAt: ago(2),
+      payload: { data: { id: 'outra-compra' } } },
+  ]);
+  assert.deepEqual([churn.initial, churn.cancelled, churn.rate], [4, 1, .25]);
+  assert.deepEqual(churn.series.map(p => p.value), [0, 0, .25, .25, .25, .25, .25]);
+});

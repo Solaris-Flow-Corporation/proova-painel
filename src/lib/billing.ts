@@ -148,7 +148,7 @@ function refunded(e: Payment) {
     e.status === 'refunded' || e.payload?.data?.status === 'refunded';
 }
 
-function refundIndex(events: Payment[]) {
+export function refundIndex(events: Payment[]) {
   // O estorno pode chegar antes da venda na consulta. Cada renovação tem seu próprio pedido.
   const refundedIds = new Set<string>();
   const refundedRefs = new Set<string>();
