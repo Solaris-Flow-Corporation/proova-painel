@@ -23,11 +23,11 @@ export function useCampaign(db: Firestore, enabled: boolean) {
   return { members, error };
 }
 
-export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] | null) {
+export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] | null, includeChurn = false) {
   const campaign = useCampaign(db, enabled);
   // O último pagamento anual pode estar fora do período selecionado na Visão geral.
   const payments = useMemo(() => enabled ? query(collection(db, 'payment_events'),
-    where('outcome', 'in', ['activated', 'claimed'])) : null, [db, enabled]);
+    where('outcome', 'in', includeChurn ? ['activated', 'claimed', 'deactivated'] : ['activated', 'claimed'])) : null, [db, enabled, includeChurn]);
   const { data, error } = useCollection(payments);
   const index = useMemo(() => data && campaign.members ? billingIndex(campaign.members, data) : null, [campaign.members, data]);
   const [charges, setCharges] = useState<Map<string, Charge | null> | null>(null);
@@ -42,5 +42,5 @@ export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] 
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [users, index]);
-  return { charges, index, error: error || campaign.error || failed };
+  return { charges, index, history: data, error: error || campaign.error || failed };
 }

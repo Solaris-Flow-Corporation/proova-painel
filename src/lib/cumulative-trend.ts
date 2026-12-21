@@ -15,3 +15,24 @@ export function cumulativeAnchors(data: Point[]) {
   if (indices[indices.length - 1] !== last) indices.push(last);
   return indices;
 }
+
+/** Mantém os picos diários e abre espaço para a descida e a subida entre eles. */
+export function dailyAnchors(data: Point[]) {
+  const last = data.length - 1;
+  const span = Math.ceil(last * 0.12);
+  const indices: number[] = [];
+  for (let i = 0; i <= last; i++) {
+    if (data[i].value !== 0) {
+      indices.push(i);
+      continue;
+    }
+    const start = i;
+    while (i < last && data[i + 1].value === 0) i++;
+    const mid = Math.floor((start + i) / 2);
+    const left = start === 0 ? start : Math.min(mid, start - 1 + span);
+    const right = i === last ? i : Math.max(mid, i + 1 - span);
+    indices.push(left);
+    if (right > left) indices.push(right);
+  }
+  return indices;
+}
