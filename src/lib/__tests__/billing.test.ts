@@ -141,7 +141,7 @@ test('reembolso anual impede o preço de lançamento mesmo sem evento de ativaç
   for (const history of [[refund], [events[2], { ...refund, payload: events[2].payload }]]) {
     const charge = await billingIndex(orders, history).current(user);
     const d = computeDashboard([{ ...user, charge }], [], [], 7);
-    assert.deepEqual([d.mrr, d.arr], [0, 0]);
+    assert.deepEqual([d.mrr, d.arr, d.paying, d.distributionTotal], [0, 0, 0, 0]);
   }
 });
 
@@ -152,4 +152,39 @@ test('renovação válida mantém receita após reembolso anterior e solicitaç�
   const index = billingIndex(orders, [initial, renewal, { ...initial, eventType: 'refund' },
     { ...renewal, eventType: 'refund_requested', status: 'refund_requested' }]);
   assert.equal(monthly(await index.current({ id: 'gold', membershipStatus: 'gold' })), 39.99);
+});
+
+test('reembolso sai de pagantes e da distribuição, mas preserva os cadastros', async () => {
+  const refund = { ...normal, eventType: 'refund', outcome: 'deactivated' };
+  const index = billingIndex([], [refund, normal]);
+  for (const membershipStatus of ['gold', 'expired']) {
+    const user = { id: 'customer', membershipStatus };
+    const d = computeDashboard([
+      { ...user, charge: await index.current(user) },
+      { membershipStatus: 'expired' },
+      { membershipStatus: 'trial' },
+      { membershipStatus: 'starter', charge: { plan: 'starter', cents: 1999, launch: true } },
+    ], [], [], 7);
+    assert.deepEqual([d.totalUsers, d.paying, d.gold, d.free, d.trial, d.starter], [4, 1, 0, 1, 1, 1]);
+    assert.equal(d.distributionTotal, 3);
+    assert.equal(d.arpu, 19.99);
+    assert.equal(d.conversion, 0.25);
+  }
+});
+
+test('renovação válida de valor zero após reembolso continua no plano mensal', async () => {
+  const renewal = { ...normal, eventType: 'subscription_renewed', createdAt: new Date('2026-06-01'),
+    payload: { data: { id: 'next', amount: 0 } } };
+  const index = billingIndex([], [normal, { ...normal, eventType: 'refund' }, renewal]);
+  const user = { id: 'customer', membershipStatus: 'gold' };
+  const d = computeDashboard([{ ...user, charge: await index.current(user) }], [], [], 7);
+  assert.deepEqual([d.paying, d.gold], [1, 1]);
+});
+
+test('sem venda original, só a última desativação por reembolso exclui o plano expirado', async () => {
+  const refund = { ...normal, eventType: 'refund', outcome: 'deactivated' };
+  const cancel = { ...refund, eventType: 'subscription_canceled', createdAt: new Date('2026-06-01') };
+  const user = { id: 'customer', membershipStatus: 'expired' };
+  assert.equal((await billingIndex([], [refund]).current(user))?.refunded, true);
+  assert.equal(await billingIndex([], [cancel, refund]).current(user), null);
 });

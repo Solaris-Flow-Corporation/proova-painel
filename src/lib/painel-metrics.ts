@@ -1,9 +1,9 @@
-import { monthly, paidPlan, type Charge, type Payment, type Plan } from './billing';
+import { distributionPlan, monthly, paidPlan, type Charge, type Payment, type Plan } from './billing';
 
 export type Tier = 'free' | 'trial' | Plan;
 
-export function tierOf(status?: string | null): Tier {
-  return status === 'trial' ? 'trial' : paidPlan(status ?? undefined) ?? 'free';
+export function tierOf(status?: string | null, charge?: Charge | null): Tier | null {
+  return status === 'trial' ? 'trial' : distributionPlan(status ?? undefined, charge);
 }
 
 export function toDate(t: any): Date | null {
@@ -25,6 +25,7 @@ export type Point = { label: string; value: number };
 
 export type Dashboard = {
   totalUsers: number;
+  distributionTotal: number;
   newUsers: number;
   paying: number;
   starter: number;
@@ -100,10 +101,10 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   const dayList = Array.from({ length: days }, (_, i) => addDays(first, i));
   const label = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
-  const rows = users.map((u) => ({ charge: u.charge, tier: tierOf(u.membershipStatus), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
+  const rows = users.map((u) => ({ charge: u.charge, tier: tierOf(u.membershipStatus, u.charge), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
   const count = (t: Tier) => rows.filter((r) => r.tier === t).length;
   const starter = count('starter'), gold = count('gold'), enterprise = count('enterprise');
-  const payingRows = rows.filter(r => paidPlan(r.tier));
+  const payingRows = rows.filter(r => r.tier && paidPlan(r.tier));
   const paying = payingRows.length;
   const missing = payingRows.filter(r => r.charge?.cents == null).length;
   const mrr = payingRows.reduce((sum, r) => sum + monthly(r.charge), 0);
@@ -143,6 +144,7 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   return {
     churn: cancellationChurn(history, dayList, now, label),
     totalUsers: rows.length,
+    distributionTotal: rows.filter(r => r.tier !== null).length,
     newUsers: signups.reduce((s, p) => s + p.value, 0),
     paying, starter, gold, enterprise, missing, trial: count('trial'), free: count('free'),
     mrr: Math.round(mrr * 100) / 100,

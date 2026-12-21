@@ -114,10 +114,10 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
             </>
           )}
         </Panel>
-        <Panel className="lg:col-span-2" title="Distribuição por plano" description="Todos os usuários cadastrados">
+        <Panel className="lg:col-span-2" title="Distribuição por plano" description="Usuários cadastrados, exceto quem teve a compra atual reembolsada">
           {m ? (
             <Donut
-              centerLabel="usuários" centerValue={String(m.totalUsers)}
+              centerLabel="usuários" centerValue={String(m.distributionTotal)}
               slices={[
                 { label: 'Starter', value: m.starter, className: 'text-amber-500' },
                 { label: 'Anual', value: m.enterprise, className: 'text-primary' },

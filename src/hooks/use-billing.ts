@@ -23,17 +23,17 @@ export function useCampaign(db: Firestore, enabled: boolean) {
   return { members, error };
 }
 
-export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] | null, includeChurn = false) {
+export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] | null) {
   const campaign = useCampaign(db, enabled);
   // O último pagamento anual pode estar fora do período selecionado na Visão geral.
   const payments = useMemo(() => enabled ? query(collection(db, 'payment_events'),
     or(
-      where('outcome', 'in', includeChurn ? ['activated', 'claimed', 'deactivated'] : ['activated', 'claimed']),
+      where('outcome', 'in', ['activated', 'claimed', 'deactivated']),
       // O reembolso pode ser registrado sem desativar a conta.
       where('eventType', '==', 'refund'),
       where('status', 'in', ['refund', 'refunded']),
       where('payload.data.status', '==', 'refunded'),
-    )) : null, [db, enabled, includeChurn]);
+    )) : null, [db, enabled]);
   const { data, error } = useCollection(payments);
   const index = useMemo(() => data && campaign.members ? billingIndex(campaign.members, data) : null, [campaign.members, data]);
   const [charges, setCharges] = useState<Map<string, Charge | null> | null>(null);

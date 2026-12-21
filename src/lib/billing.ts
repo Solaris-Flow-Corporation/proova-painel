@@ -14,7 +14,13 @@ export type Payment = {
 };
 export type Subscriber = { id?: string; membershipStatus?: string; caktoSubscriptionId?: string;
   email?: string; billingEmail?: string; planActivatedAt?: any };
-export type Charge = { cents: number | null; launch: boolean; plan: Plan | null };
+export type Charge = { cents: number | null; launch: boolean; plan: Plan | null; refunded?: boolean };
+
+// Uma cobrança de valor zero pode ser válida. Só o reembolso confirmado exclui o plano.
+export function distributionPlan(status?: string, charge?: Charge | null) {
+  if (charge?.refunded) return null;
+  return paidPlan(status) ?? 'free' as const;
+}
 
 // O webhook preserva data.amount na moeda do produto, já com desconto.
 // Campos legados e tabela da campanha só se aplicam quando a cobrança não veio no payload.
@@ -72,8 +78,14 @@ export function billingIndex(members: Member[], events: Payment[]) {
 
   const refunds = refundIndex(events);
   const byUser = new Map<string, Payment[]>();
+  const lastDeactivation = new Map<string, Payment>();
   for (const e of events) {
-    if (!sale(e) || !e.externalId || e.externalId === 'unknown' || e.outcome === 'pending_claim') continue;
+    if (!e.externalId || e.externalId === 'unknown') continue;
+    if (e.outcome === 'deactivated') {
+      const previous = lastDeactivation.get(e.externalId);
+      if (!previous || time(e.createdAt) > time(previous.createdAt)) lastDeactivation.set(e.externalId, e);
+    }
+    if (!sale(e) || e.outcome === 'pending_claim') continue;
     const list = byUser.get(e.externalId) ?? [];
     list.push(e);
     byUser.set(e.externalId, list);
@@ -82,18 +94,27 @@ export function billingIndex(members: Member[], events: Payment[]) {
 
   async function current(user: Subscriber): Promise<Charge | null> {
     const plan = paidPlan(user.membershipStatus);
-    if (!plan) return null;
+    if (!plan && user.membershipStatus !== 'expired') return null;
     const sub = String(user.caktoSubscriptionId || '');
     const matching = byUser.get(user.id || '')?.find(e => {
       if (sub && subscription(e) && subscription(e) !== sub) return false;
       const detected = member(e)?.plan ?? eventPlan(e);
-      if (detected && detected !== plan) return false;
+      if (plan && detected && detected !== plan) return false;
       // O resgate posterior pode ativar uma compra mais antiga.
       return e.outcome === 'claimed' || time(e.createdAt) >= time(user.planActivatedAt) - 60000;
     });
     // Verifique após selecionar a cobrança atual para não reativar uma venda anterior.
     if (matching && refunds.has(matching)) {
-      return { plan, launch: !!member(matching), cents: 0 };
+      return { plan, launch: !!member(matching), cents: 0, refunded: true };
+    }
+    if (!plan) {
+      // O webhook pode ter expirado o plano sem que a venda original esteja no histórico.
+      const last = lastDeactivation.get(user.id || '');
+      if (!matching && last && refunded(last) && time(last.createdAt) >= time(user.planActivatedAt) &&
+          (!sub || !subscription(last) || subscription(last) === sub)) {
+        return { plan: null, launch: !!member(last), cents: 0, refunded: true };
+      }
+      return null;
     }
     let m = subs.get(sub) ?? (matching && member(matching));
     if (!m && members.length) {
@@ -106,7 +127,7 @@ export function billingIndex(members: Member[], events: Payment[]) {
     }
     if (m?.active && m.plan === plan) {
       if (!matching && m.order && refunds.hasOrder(m.order)) {
-        return { plan, launch: true, cents: 0 };
+        return { plan, launch: true, cents: 0, refunded: true };
       }
       const cents = matching ? amount(matching, LAUNCH_CENTS[plan]) : LAUNCH_CENTS[plan];
       return { plan, launch: true, cents };
