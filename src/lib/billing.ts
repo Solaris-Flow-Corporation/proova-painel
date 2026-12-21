@@ -7,9 +7,9 @@ export function paidPlan(value?: string): Plan | null {
 
 type Member = { plan: Plan; active: boolean; subscription?: string; order?: string; uid?: string; email?: string };
 export type Payment = {
-  id?: string; externalId?: string; outcome?: string; createdAt?: any; eventType?: string; reason?: string;
+  id?: string; externalId?: string; outcome?: string; createdAt?: any; eventType?: string; status?: string; reason?: string;
   amount?: unknown; amountCents?: number; productName?: string;
-  payload?: { data?: { id?: string; refId?: string; subscription?: { id?: string };
+  payload?: { data?: { id?: string; refId?: string; status?: string; subscription?: { id?: string };
     currency?: string; amount?: unknown; amountCents?: number; offer?: { name?: string; currency?: string }; product?: { name?: string } } };
 };
 export type Subscriber = { id?: string; membershipStatus?: string; caktoSubscriptionId?: string;
@@ -114,11 +114,29 @@ async function digest(value?: string) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function refunded(e: Payment) {
+  return e.eventType === 'refund' || e.status === 'refund' ||
+    e.status === 'refunded' || e.payload?.data?.status === 'refunded';
+}
+
 export function totals(events: Payment[], charge: (e: Payment) => Charge) {
+  // O estorno pode chegar antes da venda na consulta. Cada renovação tem seu próprio pedido.
+  const refundedIds = new Set<string>();
+  const refundedRefs = new Set<string>();
+  for (const e of events) {
+    if (!refunded(e)) continue;
+    const data = e.payload?.data;
+    if (data?.id) refundedIds.add(data.id);
+    if (data?.refId) refundedRefs.add(data.refId);
+  }
+
   const seen = new Set<string>();
   let launch = 0, regular = 0, missing = 0;
   for (const e of events) {
-    if (!sale(e)) continue;
+    if (!sale(e) || refunded(e)) continue;
+    const data = e.payload?.data;
+    if (data?.id && refundedIds.has(data.id)) continue;
+    if (data?.refId && refundedRefs.has(data.refId)) continue;
     const id = order(e);
     if (id && seen.has(id)) continue;
     if (id) seen.add(id);

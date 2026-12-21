@@ -141,7 +141,7 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
       </div>
 
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Vendas brutas incluem o valor integral do Anual antes de reembolsos. No MRR, o Anual entra dividido por 12. Valores não identificados ficam fora das somas. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
+        Vendas reembolsadas ficam fora dos totais de vendas brutas, lançamento e preço normal. O plano Anual entra pelo valor integral nas vendas. No MRR, o Anual entra dividido por 12. Valores não identificados ficam fora das somas. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
       </p>
     </>
   );

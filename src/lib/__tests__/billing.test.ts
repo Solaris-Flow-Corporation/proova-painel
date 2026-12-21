@@ -97,3 +97,31 @@ test('moeda estrangeira e cobrança nula ficam fora dos totais em reais', () => 
   const absent = { ...normal, payload: { data: { id: 'other', amount: null, baseAmount: 89.99 } } };
   assert.deepEqual(totals([usd, absent], index.charge), { launch: 0, regular: 0, gross: 0, missing: 2 });
 });
+
+test('reembolso confirmado retira a venda normal uma vez, em qualquer ordem', () => {
+  const { charge } = billingIndex([], []);
+  const refund = { ...normal, eventType: 'refund', outcome: 'ignored' };
+  const expected = { launch: 0, regular: 0, gross: 0, missing: 0 };
+  assert.deepEqual(totals([normal, refund, refund], charge), expected);
+  assert.deepEqual(totals([refund, normal], charge), expected);
+  assert.deepEqual(totals([{ ...normal, status: 'refunded' }], charge), expected);
+});
+
+test('reembolso por referência preserva a renovação da mesma assinatura', () => {
+  const { charge } = billingIndex(orders, []);
+  const data = events[1].payload.data;
+  const original = { ...events[1], payload: { data: { ...data, refId: 'A' } } };
+  const renewal = { ...events[1], eventType: 'subscription_renewed',
+    payload: { data: { ...data, id: 'renewal', refId: 'B', amount: 39.99 } } };
+  const refund = { payload: { data: { refId: 'A', status: 'refunded' } } };
+  assert.deepEqual(totals([original, renewal, refund], charge),
+    { launch: 39.99, regular: 0, gross: 39.99, missing: 0 });
+});
+
+test('solicitação, cancelamento e reembolso sem pedido não removem outra venda', () => {
+  const { charge } = billingIndex([], []);
+  const pending = { ...normal, eventType: 'refund_requested', status: 'refund_requested' };
+  const canceled = { ...normal, eventType: 'subscription_canceled', outcome: 'deactivated' };
+  const unknown = { eventType: 'refund', externalId: normal.externalId };
+  assert.equal(totals([pending, normal, canceled, unknown], charge).regular, 74.5);
+});
