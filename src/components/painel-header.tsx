@@ -11,6 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { InstallPanelButton } from '@/components/install-panel-button';
 import { useAuth, useCollection, useFirestore, useUser } from '@/firebase';
 import { logoutPanel } from '@/lib/session-client';
 import { cn } from '@/lib/utils';
@@ -126,6 +127,7 @@ export function PainelHeader({ sticky = true }: { sticky?: boolean }) {
               </div>
             </ScrollArea>
             <div className="shrink-0 border-t p-4">
+              <InstallPanelButton />
               <Button variant="ghost" className="h-12 w-full gap-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-destructive hover:bg-destructive/10" onClick={() => logoutPanel(auth)}>
                 <LogOut className="h-4 w-4" /> Sair do painel
               </Button>

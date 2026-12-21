@@ -73,10 +73,22 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
         <Kpi loading={!ready} title="ARR" value={m ? brl(m.arr) : ''} hint="MRR × 12" href="/growth" highlight />
         <Kpi loading={!ready} title="Usuários" value={m ? String(m.totalUsers) : ''} hint={m ? `+${m.newUsers} nos últimos ${periodLabel}` : undefined} href="/usuarios" />
         <Kpi loading={!ready} title="Assinantes pagantes" value={m ? String(m.paying) : ''} hint={m ? `${m.starter} Starter · ${m.gold} Mensal · ${m.enterprise} Anual${m.trial ? ` · ${m.trial} em teste` : ''}` : undefined} href="/usuarios" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5">
         <Kpi loading={!ready} title="Conversão para pago" value={m ? pct(m.conversion) : ''} hint="Pagantes ÷ usuários" />
         <Kpi loading={!ready} title="Ticket médio" value={m ? brl(m.arpu) : ''} hint="MRR ÷ assinantes pagantes" />
         <Kpi loading={!ready} title="Taxa de reembolso" value={m ? pct(m.refundRate) : ''} hint={m ? (m.refundRate === null ? `Sem ativações em ${periodLabel}` : `${m.refundsInPeriod} pedido(s) ÷ ${m.activations} ativação(ões)`) : undefined} href="/reembolsos" />
-        <Kpi loading={!ready} title="Reembolsos pendentes" value={m ? String(m.refundsPending) : ''} hint="Aguardando resolução" href="/reembolsos" />
+        <Kpi
+          loading={!ready}
+          title="Taxa de churn"
+          value={m ? pct(m.churn.rate, 2) : ''}
+          hint={!m ? undefined : m.churn.rate === null
+            ? 'Sem base inicial identificada'
+            : `${m.churn.cancelled} de ${m.churn.initial} · Cancelamentos em ${periodLabel}`}
+        />
+        <div className="col-span-full lg:col-span-1">
+          <Kpi loading={!ready} title="Reembolsos pendentes" value={m ? String(m.refundsPending) : ''} hint="Aguardando resolução" href="/reembolsos" />
+        </div>
       </div>
 
       <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
@@ -102,10 +114,10 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
             </>
           )}
         </Panel>
-        <Panel className="lg:col-span-2" title="Distribuição por plano" description="Todos os usuários cadastrados">
+        <Panel className="lg:col-span-2" title="Distribuição por plano" description="Usuários cadastrados, exceto quem teve a compra atual reembolsada">
           {m ? (
             <Donut
-              centerLabel="usuários" centerValue={String(m.totalUsers)}
+              centerLabel="usuários" centerValue={String(m.distributionTotal)}
               slices={[
                 { label: 'Starter', value: m.starter, className: 'text-amber-500' },
                 { label: 'Anual', value: m.enterprise, className: 'text-primary' },
@@ -129,7 +141,7 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
       </div>
 
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Vendas brutas incluem o valor integral do Anual antes de reembolsos. No MRR, o Anual entra dividido por 12. Valores não identificados ficam fora das somas. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
+        Vendas reembolsadas ficam fora dos totais de vendas brutas, lançamento e preço normal. O plano Anual entra pelo valor integral nas vendas. No MRR, o Anual entra dividido por 12. Valores não identificados ficam fora das somas. Taxa de reembolso = pedidos de reembolso ÷ ativações de plano no período.
       </p>
     </>
   );

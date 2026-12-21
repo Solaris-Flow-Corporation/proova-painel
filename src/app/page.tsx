@@ -40,7 +40,7 @@ export default function VisaoGeralPage() {
   const { data: events, loading: eventsLoading, error: eventError } = useCollection<any>(eventsQuery);
   const { data: refunds, loading: refundsLoading } = useCollection<any>(refundsQuery);
 
-  const { index, charges, history, error } = useBilling(db, verified && !!user, users, true);
+  const { index, charges, history, error } = useBilling(db, verified && !!user, users);
   const ready = !!index && !!charges && verified && !usersLoading && !eventsLoading && !refundsLoading && !!users;
   const m = useMemo(() => {
     if (!users || !index || !charges || !history || !events) return null;

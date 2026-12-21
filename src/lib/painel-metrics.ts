@@ -1,9 +1,9 @@
-import { monthly, paidPlan, type Charge, type Payment, type Plan } from './billing';
+import { distributionPlan, monthly, paidPlan, refundIndex, type Charge, type Payment, type Plan } from './billing';
 
 export type Tier = 'free' | 'trial' | Plan;
 
-export function tierOf(status?: string | null): Tier {
-  return status === 'trial' ? 'trial' : paidPlan(status ?? undefined) ?? 'free';
+export function tierOf(status?: string | null, charge?: Charge | null): Tier | null {
+  return status === 'trial' ? 'trial' : distributionPlan(status ?? undefined, charge);
 }
 
 export function toDate(t: any): Date | null {
@@ -25,6 +25,7 @@ export type Point = { label: string; value: number };
 
 export type Dashboard = {
   totalUsers: number;
+  distributionTotal: number;
   newUsers: number;
   paying: number;
   starter: number;
@@ -64,18 +65,21 @@ function cancellationChurn(history: EventLike[], days: Date[], now: Date, label:
   const events = history.flatMap(event => {
     const uid = event.externalId;
     const date = toDate(event.createdAt);
-    if (!uid || uid === 'unknown' || !date || date > now) return [];
+    if (!date || date > now) return [];
     return [{ uid, date, event }];
   }).sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  // O reembolso do mesmo pedido pode chegar depois do cancelamento ou sem UID.
+  const refunds = refundIndex(events.map(({ event }) => event));
   let cursor = 0;
   function advance(end: Date, initial?: Set<string>) {
     while (cursor < events.length && events[cursor].date < end) {
       const { uid, event } = events[cursor++];
+      if (!uid || uid === 'unknown') continue;
       if (event.outcome && ACTIVATION_OUTCOMES.includes(event.outcome)) active.add(uid);
       if (event.outcome === 'deactivated') {
         const wasActive = active.delete(uid);
-        if (wasActive && event.eventType === 'subscription_canceled' && initial?.has(uid)) {
+        if (wasActive && event.eventType === 'subscription_canceled' && initial?.has(uid) && !refunds.has(event)) {
           cancelled.add(uid);
         }
       }
@@ -100,10 +104,10 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   const dayList = Array.from({ length: days }, (_, i) => addDays(first, i));
   const label = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
-  const rows = users.map((u) => ({ charge: u.charge, tier: tierOf(u.membershipStatus), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
+  const rows = users.map((u) => ({ charge: u.charge, tier: tierOf(u.membershipStatus, u.charge), created: toDate(u.createdAt), activated: toDate(u.planActivatedAt) }));
   const count = (t: Tier) => rows.filter((r) => r.tier === t).length;
   const starter = count('starter'), gold = count('gold'), enterprise = count('enterprise');
-  const payingRows = rows.filter(r => paidPlan(r.tier));
+  const payingRows = rows.filter(r => r.tier && paidPlan(r.tier));
   const paying = payingRows.length;
   const missing = payingRows.filter(r => r.charge?.cents == null).length;
   const mrr = payingRows.reduce((sum, r) => sum + monthly(r.charge), 0);
@@ -143,6 +147,7 @@ export function computeDashboard(users: UserLike[], events: EventLike[], refunds
   return {
     churn: cancellationChurn(history, dayList, now, label),
     totalUsers: rows.length,
+    distributionTotal: rows.filter(r => r.tier !== null).length,
     newUsers: signups.reduce((s, p) => s + p.value, 0),
     paying, starter, gold, enterprise, missing, trial: count('trial'), free: count('free'),
     mrr: Math.round(mrr * 100) / 100,

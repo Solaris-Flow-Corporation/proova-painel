@@ -15,7 +15,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
 import { useBilling } from '@/hooks/use-billing';
-import { labels, monthly, paidPlan, LAUNCH_CENTS } from '@/lib/billing';
+import { labels, monthly, distributionPlan, LAUNCH_CENTS } from '@/lib/billing';
 import { FUNNEL } from '@/lib/analytics-events';
 import { disableTracking } from '@/lib/track';
 
@@ -104,19 +104,20 @@ export default function AdminGrowthPage() {
     const since = days ? Date.now() - days * 86400000 : 0;
 
     const rows = all.map((u) => {
-      const plan = paidPlan(u.membershipStatus) ?? 'free' as const;
+      const charge = charges?.get(u.id);
+      const plan = distributionPlan(u.membershipStatus, charge);
       const a = u.attribution;
       return {
-        id: u.id, revenue: monthly(charges?.get(u.id)), launch: charges?.get(u.id)?.launch, name: u.name || u.companyName || 'Sem nome', plan,
+        id: u.id, revenue: monthly(charge), launch: charge?.launch, name: u.name || u.companyName || 'Sem nome', plan,
         created: toDate(u.createdAt), activated: toDate(u.planActivatedAt),
         source: a?.source || 'sem-origem', campaign: a?.campaign || null, medium: a?.medium || null,
       };
     });
 
-    const paying = rows.filter((r) => r.plan !== 'free');
+    const paying = rows.filter((r) => r.plan !== null && r.plan !== 'free');
     const mrr = paying.reduce((s, r) => s + r.revenue, 0);
     const inPeriod = rows.filter((r) => !since || (r.created && r.created.getTime() >= since));
-    const convPaid = inPeriod.filter((r) => r.plan !== 'free');
+    const convPaid = inPeriod.filter((r) => r.plan !== null && r.plan !== 'free');
 
     const byPlan = (['free', 'starter', 'gold', 'enterprise'] as const).map((p) => {
       const active = rows.filter(r => r.plan === p);
@@ -130,7 +131,7 @@ export default function AdminGrowthPage() {
       const k = key(r);
       const e = map.get(k) || { key: k, signups: 0, paid: 0, starter: 0, gold: 0, enterprise: 0, mrr: 0 };
       e.signups += 1;
-      if (r.plan !== 'free') { e.paid += 1; e.mrr += r.revenue; e[r.plan] += 1; }
+      if (r.plan !== null && r.plan !== 'free') { e.paid += 1; e.mrr += r.revenue; e[r.plan] += 1; }
       map.set(k, e);
     });
     const sources = [...map.values()].sort((a, b) => b.mrr - a.mrr || b.signups - a.signups);
@@ -450,7 +451,7 @@ export default function AdminGrowthPage() {
                   {stats.recentPaying.map((r) => (
                     <li key={r.id} className="py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0"><p className="text-sm font-bold truncate">{r.name}</p><p className="text-[11px] text-muted-foreground capitalize">{r.source === 'sem-origem' ? 'sem origem' : r.source}{r.activated ? ` · ${r.activated.toLocaleDateString('pt-BR')}` : ''}</p></div>
-                      <span className="text-[10px] font-black uppercase tracking-widest rounded-full bg-primary/10 text-primary px-2.5 py-1 shrink-0">{PLAN_LABEL[r.plan]}</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest rounded-full bg-primary/10 text-primary px-2.5 py-1 shrink-0">{PLAN_LABEL[r.plan ?? 'free']}</span>
                     </li>
                   ))}
                 </ul>
