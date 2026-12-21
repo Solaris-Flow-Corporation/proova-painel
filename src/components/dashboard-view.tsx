@@ -83,8 +83,8 @@ export function DashboardView({ m, ready, days, onDaysChange }: { m: (Dashboard 
         <Panel title="Novos cadastros por dia" description={`Últimos ${periodLabel}`}>
           {m ? <AreaChart key={days} waveLabel="Consultar cadastros por dia" data={m.signups} format={n => `${n} ${n === 1 ? 'cadastro' : 'cadastros'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
-        <Panel title="Usuários acumulados" description={`Total de usuários ao longo dos últimos ${periodLabel}`}>
-          {m ? <AreaChart key={days} waveLabel="Consultar usuários acumulados por dia" data={m.usersCumulative} format={n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'usuário' : 'usuários'}`} /> : <Skeleton className="h-52 w-full" />}
+        <Panel title="Usuários acumulados" description={`Últimos ${periodLabel} · Curva de tendência e pontos com totais reais`}>
+          {m ? <AreaChart key={days} cumulative waveLabel="Consultar usuários acumulados por dia" data={m.usersCumulative} format={n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'usuário' : 'usuários'}`} /> : <Skeleton className="h-52 w-full" />}
         </Panel>
         <Panel title="Crescimento do MRR" description="Assinantes atuais somados pela data de ativação do plano. Quem já cancelou não aparece.">
           {m ? <AreaChart key={days} waveLabel="Consultar MRR por dia" data={m.mrrSeries} format={brl} /> : <Skeleton className="h-52 w-full" />}
