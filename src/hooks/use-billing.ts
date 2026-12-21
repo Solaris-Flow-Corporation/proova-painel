@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, onSnapshot, query, where, type Firestore } from 'firebase/firestore';
+import { collection, doc, onSnapshot, or, query, where, type Firestore } from 'firebase/firestore';
 import { useCollection } from '@/firebase';
 import { billingIndex, type Charge, type Subscriber } from '@/lib/billing';
 
@@ -27,7 +27,13 @@ export function useBilling(db: Firestore, enabled: boolean, users: Subscriber[] 
   const campaign = useCampaign(db, enabled);
   // O último pagamento anual pode estar fora do período selecionado na Visão geral.
   const payments = useMemo(() => enabled ? query(collection(db, 'payment_events'),
-    where('outcome', 'in', includeChurn ? ['activated', 'claimed', 'deactivated'] : ['activated', 'claimed'])) : null, [db, enabled, includeChurn]);
+    or(
+      where('outcome', 'in', includeChurn ? ['activated', 'claimed', 'deactivated'] : ['activated', 'claimed']),
+      // O reembolso pode ser registrado sem desativar a conta.
+      where('eventType', '==', 'refund'),
+      where('status', 'in', ['refund', 'refunded']),
+      where('payload.data.status', '==', 'refunded'),
+    )) : null, [db, enabled, includeChurn]);
   const { data, error } = useCollection(payments);
   const index = useMemo(() => data && campaign.members ? billingIndex(campaign.members, data) : null, [campaign.members, data]);
   const [charges, setCharges] = useState<Map<string, Charge | null> | null>(null);

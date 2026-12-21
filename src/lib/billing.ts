@@ -70,6 +70,7 @@ export function billingIndex(members: Member[], events: Payment[]) {
       : { plan: eventPlan(e), cents: amount(e), launch: false };
   }
 
+  const refunds = refundIndex(events);
   const byUser = new Map<string, Payment[]>();
   for (const e of events) {
     if (!sale(e) || !e.externalId || e.externalId === 'unknown' || e.outcome === 'pending_claim') continue;
@@ -90,6 +91,10 @@ export function billingIndex(members: Member[], events: Payment[]) {
       // O resgate posterior pode ativar uma compra mais antiga.
       return e.outcome === 'claimed' || time(e.createdAt) >= time(user.planActivatedAt) - 60000;
     });
+    // Verifique após selecionar a cobrança atual para não reativar uma venda anterior.
+    if (matching && refunds.has(matching)) {
+      return { plan, launch: !!member(matching), cents: 0 };
+    }
     let m = subs.get(sub) ?? (matching && member(matching));
     if (!m && members.length) {
       // founders_v1 armazena hashes, inclusive nas compras resgatadas posteriormente.
@@ -100,6 +105,9 @@ export function billingIndex(members: Member[], events: Payment[]) {
       }
     }
     if (m?.active && m.plan === plan) {
+      if (!matching && m.order && refunds.hasOrder(m.order)) {
+        return { plan, launch: true, cents: 0 };
+      }
       const cents = matching ? amount(matching, LAUNCH_CENTS[plan]) : LAUNCH_CENTS[plan];
       return { plan, launch: true, cents };
     }
@@ -119,7 +127,7 @@ function refunded(e: Payment) {
     e.status === 'refunded' || e.payload?.data?.status === 'refunded';
 }
 
-export function totals(events: Payment[], charge: (e: Payment) => Charge) {
+function refundIndex(events: Payment[]) {
   // O estorno pode chegar antes da venda na consulta. Cada renovação tem seu próprio pedido.
   const refundedIds = new Set<string>();
   const refundedRefs = new Set<string>();
@@ -130,13 +138,23 @@ export function totals(events: Payment[], charge: (e: Payment) => Charge) {
     if (data?.refId) refundedRefs.add(data.refId);
   }
 
+  return {
+    has(e: Payment) {
+      const data = e.payload?.data;
+      return refunded(e) || refundedIds.has(data?.id ?? '') || refundedRefs.has(data?.refId ?? '');
+    },
+    hasOrder(id: string) {
+      return refundedIds.has(id) || refundedRefs.has(id);
+    },
+  };
+}
+
+export function totals(events: Payment[], charge: (e: Payment) => Charge) {
+  const refunds = refundIndex(events);
   const seen = new Set<string>();
   let launch = 0, regular = 0, missing = 0;
   for (const e of events) {
-    if (!sale(e) || refunded(e)) continue;
-    const data = e.payload?.data;
-    if (data?.id && refundedIds.has(data.id)) continue;
-    if (data?.refId && refundedRefs.has(data.refId)) continue;
+    if (!sale(e) || refunds.has(e)) continue;
     const id = order(e);
     if (id && seen.has(id)) continue;
     if (id) seen.add(id);

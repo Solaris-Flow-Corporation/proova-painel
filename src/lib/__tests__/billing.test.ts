@@ -125,3 +125,31 @@ test('solicitação, cancelamento e reembolso sem pedido não removem outra vend
   const unknown = { eventType: 'refund', externalId: normal.externalId };
   assert.equal(totals([pending, normal, canceled, unknown], charge).regular, 74.5);
 });
+
+test('reembolso da última cobrança zera MRR, ARR e gráfico sem recuperar a anterior', async () => {
+  const old = { ...normal, createdAt: new Date('2026-04-01'), payload: { data: { id: 'old', amount: 80 } } };
+  const refund = { eventType: 'refund', outcome: 'ignored', payload: { data: { id: 'normal' } } };
+  const user = { id: 'customer', membershipStatus: 'gold', planActivatedAt: old.createdAt };
+  const charge = await billingIndex([], [refund, old, normal]).current(user);
+  const d = computeDashboard([{ ...user, charge }], [], [], 7, new Date('2026-05-10'));
+  assert.deepEqual([d.mrr, d.arr, d.mrrSeries.at(-1)?.value], [0, 0, 0]);
+});
+
+test('reembolso anual impede o preço de lançamento mesmo sem evento de ativação', async () => {
+  const user = { id: 'enterprise', membershipStatus: 'enterprise', caktoSubscriptionId: orders[2].subscription };
+  const refund = { status: 'refunded', payload: { data: { refId: orders[2].order } } };
+  for (const history of [[refund], [events[2], { ...refund, payload: events[2].payload }]]) {
+    const charge = await billingIndex(orders, history).current(user);
+    const d = computeDashboard([{ ...user, charge }], [], [], 7);
+    assert.deepEqual([d.mrr, d.arr], [0, 0]);
+  }
+});
+
+test('renovação válida mantém receita após reembolso anterior e solicitação pendente', async () => {
+  const initial = { ...events[1], createdAt: new Date('2026-04-01') };
+  const renewal = { ...initial, eventType: 'subscription_renewed', createdAt: new Date('2026-05-01'),
+    payload: { data: { ...initial.payload.data, id: 'new', amount: 39.99 } } };
+  const index = billingIndex(orders, [initial, renewal, { ...initial, eventType: 'refund' },
+    { ...renewal, eventType: 'refund_requested', status: 'refund_requested' }]);
+  assert.equal(monthly(await index.current({ id: 'gold', membershipStatus: 'gold' })), 39.99);
+});
