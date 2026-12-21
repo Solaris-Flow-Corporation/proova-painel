@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRICE, computeDashboard, tierOf, toDate } from '../painel-metrics';
+import { computeDashboard, tierOf, toDate } from '../painel-metrics';
 
 const NOW = new Date(2026, 11, 20, 15, 0, 0); // 20/12/2026
 const ago = (n: number, h = 12) => { const d = new Date(2026, 11, 20 - n, h, 0, 0); return d; };
 
 test('tierOf separa pago, teste e sem plano', () => {
-  assert.equal(tierOf('enterprise'), 'pro');
-  assert.equal(tierOf('gold'), 'premium');
+  assert.equal(tierOf('enterprise'), 'enterprise');
+  assert.equal(tierOf('gold'), 'gold');
   assert.equal(tierOf('trial'), 'trial');
   for (const s of ['base', 'expired', undefined, null, '']) assert.equal(tierOf(s as any), 'free');
 });
@@ -23,18 +23,18 @@ test('toDate aceita Timestamp, {seconds}, Date e texto', () => {
 
 test('MRR e ARR usam só planos pagos; teste não entra', () => {
   const users = [
-    { membershipStatus: 'gold', createdAt: ago(5) },
-    { membershipStatus: 'gold', createdAt: ago(5) },
-    { membershipStatus: 'enterprise', createdAt: ago(5) },
+    { membershipStatus: 'gold', charge: { plan: 'gold' as const, launch: false, cents: 8999 }, createdAt: ago(5) },
+    { membershipStatus: 'gold', charge: { plan: 'gold' as const, launch: false, cents: 8999 }, createdAt: ago(5) },
+    { membershipStatus: 'enterprise', charge: { plan: 'enterprise' as const, launch: false, cents: 89999 }, createdAt: ago(5) },
     { membershipStatus: 'trial', createdAt: ago(2) },
     { membershipStatus: 'base', createdAt: ago(1) },
   ];
   const d = computeDashboard(users, [], [], 30, NOW);
-  assert.equal(d.premium, 2); assert.equal(d.pro, 1); assert.equal(d.trial, 1); assert.equal(d.free, 1);
+  assert.equal(d.gold, 2); assert.equal(d.enterprise, 1); assert.equal(d.trial, 1); assert.equal(d.free, 1);
   assert.equal(d.paying, 3);
-  assert.equal(d.mrr, Math.round((2 * PRICE.premium + PRICE.pro) * 100) / 100);
-  assert.equal(d.arr, Math.round(d.mrr * 12 * 100) / 100);
-  assert.equal(d.arpu, Math.round((d.mrr / 3) * 100) / 100);
+  assert.equal(d.mrr, Math.round((2 * 89.99 + (899.99 / 12)) * 100) / 100);
+  assert.equal(d.arr, 3059.75);
+  assert.equal(d.arpu, 84.99);
   assert.equal(d.conversion, 3 / 5);
 });
 
@@ -59,14 +59,14 @@ test('cadastros por dia e usuários acumulados', () => {
 
 test('série de MRR soma assinantes pela data de ativação', () => {
   const users = [
-    { membershipStatus: 'gold', createdAt: ago(20), planActivatedAt: ago(4) },
-    { membershipStatus: 'enterprise', createdAt: ago(20), planActivatedAt: ago(1) },
+    { membershipStatus: 'gold', charge: { plan: 'gold' as const, launch: false, cents: 8999 }, createdAt: ago(20), planActivatedAt: ago(4) },
+    { membershipStatus: 'enterprise', charge: { plan: 'enterprise' as const, launch: false, cents: 89999 }, createdAt: ago(20), planActivatedAt: ago(1) },
   ];
   const d = computeDashboard(users, [], [], 7, NOW);
   const v = d.mrrSeries.map((p) => p.value);
   assert.equal(v[0], 0);
-  assert.equal(v[2], PRICE.premium); // 4 dias atrás
-  assert.equal(v[6], Math.round((PRICE.premium + PRICE.pro) * 100) / 100);
+  assert.equal(v[2], 89.99); // 4 dias atrás
+  assert.equal(v[6], Math.round((89.99 + (899.99 / 12)) * 100) / 100);
 });
 
 test('taxa de reembolso = pedidos ÷ ativações do período', () => {

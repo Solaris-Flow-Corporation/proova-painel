@@ -1,6 +1,6 @@
 /**
  * O que cada plano libera na página pública e no editor (uma única fonte da verdade).
- * Internamente: gold = Premium, enterprise = PRO, trial = Premium durante o teste.
+ * Internamente: Starter = premium, Mensal e Anual = pro.
  * O editor usa isto para bloquear; a página pública usa o plano ATUAL do dono para exibir,
  * então quem faz downgrade deixa de exibir os recursos bloqueados (sem apagar o que configurou).
  */
@@ -8,12 +8,12 @@
 export type PPPlan = 'free' | 'premium' | 'pro';
 
 export function ppPlanOf(membershipStatus?: string | null): PPPlan {
-  if (membershipStatus === 'enterprise') return 'pro';
-  if (membershipStatus === 'gold' || membershipStatus === 'trial') return 'premium';
+  if (membershipStatus === 'starter') return 'premium';
+  if (membershipStatus === 'gold' || membershipStatus === 'enterprise' || membershipStatus === 'trial') return 'pro';
   return 'free';
 }
 
-export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Sem plano ativo', premium: 'Premium', pro: 'PRO' };
+export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Sem plano ativo', premium: 'Starter', pro: 'Proova AI' };
 
 export type PPCaps = {
   plan: PPPlan;
@@ -57,6 +57,3 @@ export function ppCaps(plan: PPPlan): PPCaps {
 
 /** Respostas geradas por IA por mês (custo de Gemini sob controle): curta sem plano ativo, generosa para quem paga. */
 export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 20, premium: 300, pro: 1000 };
-
-/** Preços exibidos (mensal). Mantenha igual ao checkout. */
-export const PLAN_PRICE = { premium: 'R$ 59,90', pro: 'R$ 119,99' } as const;

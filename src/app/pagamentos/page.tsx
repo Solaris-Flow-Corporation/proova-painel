@@ -7,6 +7,8 @@ import { CreditCard, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useCampaign } from '@/hooks/use-billing';
+import { billingIndex, labels, sale } from '@/lib/billing';
 import { useCollection } from '@/firebase';
 import { useAdminGate } from '@/hooks/use-admin-gate';
 import { cn } from '@/lib/utils';
@@ -31,13 +33,16 @@ export default function PagamentosPage() {
   }, [db, user, verified]);
   const { data: paymentEvents, loading: eventsLoading } = useCollection(paymentEventsQuery);
 
+  const { members, error } = useCampaign(db, !!user && verified);
+  const index = useMemo(() => billingIndex(members ?? [], []), [members]);
+
   if (loading) return <PageSkeleton />;
   if (denied) notFound();
 
   return (
     <PainelShell title="Pagamentos" description="Os 50 eventos de pagamento mais recentes e o que cada um fez na conta do cliente.">
       <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden">
-        {eventsLoading || !verified ? (
+        {error ? <p role="alert">Não foi possível carregar a campanha.</p> : eventsLoading || !verified || !members ? (
           <div className="p-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
         ) : !paymentEvents || paymentEvents.length === 0 ? (
           <div className="p-6 text-center opacity-40">
@@ -52,11 +57,13 @@ export default function PagamentosPage() {
                   <TableHead className="text-[9px] font-black uppercase">Data</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Cliente</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Produto / Evento</TableHead>
+                  <TableHead className="text-[9px] font-black uppercase">Plano / Valor</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Resultado</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paymentEvents.map((ev: any) => {
+                  const item = index.charge(ev);
                   const out = OUTCOMES[ev.outcome];
                   const date = ev.createdAt?.toDate?.();
                   return (
@@ -70,6 +77,10 @@ export default function PagamentosPage() {
                           <span className="font-bold text-xs">{ev.productName}</span>
                           <span className="text-[10px] text-muted-foreground">{ev.eventType}</span>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-xs">{item.plan ? labels[item.plan] : ev.productName}{item.launch && ' · Lançamento'}</div>
+                        <strong>{sale(ev) && item.cents !== null ? (item.cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}</strong>
                       </TableCell>
                       <TableCell>
                         {out ? (
