@@ -1,5 +1,6 @@
 'use client';
 
+import { AcquisitionLabel } from '@/components/acquisition-label';
 import { notFound } from 'next/navigation';
 import { useMemo } from 'react';
 import { collection, limit, orderBy, query } from 'firebase/firestore';
@@ -56,6 +57,7 @@ export default function PagamentosPage() {
                 <TableRow>
                   <TableHead className="text-[9px] font-black uppercase">Data</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Cliente</TableHead>
+                  <TableHead className="text-[9px] font-black uppercase">Canal de aquisição</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Produto / Evento</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Plano / Valor</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Resultado</TableHead>
@@ -72,6 +74,9 @@ export default function PagamentosPage() {
                         {date ? date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
                       </TableCell>
                       <TableCell className="text-[10px] font-medium break-all">{ev.customerEmail}</TableCell>
+                      <TableCell>
+                        <AcquisitionLabel value={ev.attribution} />
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-bold text-xs">{ev.productName}</span>
