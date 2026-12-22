@@ -1,5 +1,6 @@
 'use client';
 
+import { AcquisitionLabel } from '@/components/acquisition-label';
 import { notFound } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { collection, query, where } from 'firebase/firestore';
@@ -129,6 +130,7 @@ export default function UsuariosPage() {
               <TableHeader className="bg-muted/30">
                 <TableRow>
                   <TableHead className="text-[9px] font-black uppercase">Empresa</TableHead>
+                  <TableHead className="text-[9px] font-black uppercase">Canal de aquisição</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Plano</TableHead>
                   <TableHead className="text-[9px] font-black uppercase">Setup</TableHead>
                   <TableHead className="text-[9px] font-black uppercase text-right">Ações</TableHead>
@@ -142,6 +144,9 @@ export default function UsuariosPage() {
                         <span className="font-bold text-xs">{u.companyName}</span>
                         <span className="text-[10px] text-muted-foreground">{u.email}</span>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <AcquisitionLabel value={u.attribution} />
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary" className="text-[8px] font-black uppercase text-primary">{u.membershipStatus === 'enterprise' ? 'Anual' : u.membershipStatus === 'gold' ? 'Mensal' : u.membershipStatus}</Badge>

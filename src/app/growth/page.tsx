@@ -13,6 +13,7 @@ import { PainelHeader } from '@/components/painel-header';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { acquisition, convertedUsers } from '@/lib/acquisition';
 import { SITE_URL } from '@/lib/site';
 import { useBilling } from '@/hooks/use-billing';
 import { labels, monthly, distributionPlan, LAUNCH_CENTS } from '@/lib/billing';
@@ -48,6 +49,7 @@ const DESTINATIONS = [
 ];
 
 const CHANNELS = [
+  { label: 'Instagram · Direct', source: 'instagram', medium: 'direct' },
   { label: 'Instagram · Bio', source: 'instagram', medium: 'bio' },
   { label: 'Instagram · Stories', source: 'instagram', medium: 'story' },
   { label: 'Instagram · Reels', source: 'instagram', medium: 'reels' },
@@ -69,7 +71,7 @@ export default function AdminGrowthPage() {
 
   const usersQuery = useMemo(() => (db && user && isAdmin ? query(collection(db, 'users'), where('isAdmin', '==', false)) : null), [db, user, isAdmin]);
   const { data: rawUsers, loading } = useCollection(usersQuery);
-  const { charges, error: billingError } = useBilling(db, !!user && isAdmin, rawUsers);
+  const { charges, history, error: billingError } = useBilling(db, !!user && isAdmin, rawUsers);
   // Marcos do funil ficam na empresa; juntamos às pessoas (vale se QUALQUER empresa dela chegou lá).
   const bizQuery = useMemo(() => (db && user && isAdmin ? collection(db, 'businesses') : null), [db, user, isAdmin]);
   const { data: bizList } = useCollection(bizQuery);
@@ -95,7 +97,7 @@ export default function AdminGrowthPage() {
   useEffect(() => { if (isAdmin) disableTracking(); }, [isAdmin]);
 
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['id']>('30');
-  const [groupBy, setGroupBy] = useState<'source' | 'campaign'>('source');
+  const [groupBy, setGroupBy] = useState<'source' | 'medium' | 'campaign'>('source');
 
   // ---------- métricas ----------
   const stats = useMemo(() => {
@@ -103,21 +105,23 @@ export default function AdminGrowthPage() {
     const days = PERIODS.find((p) => p.id === period)!.days;
     const since = days ? Date.now() - days * 86400000 : 0;
 
+    const converted = convertedUsers(history || []);
     const rows = all.map((u) => {
       const charge = charges?.get(u.id);
       const plan = distributionPlan(u.membershipStatus, charge);
-      const a = u.attribution;
+      const a = acquisition(u.attribution);
       return {
         id: u.id, revenue: monthly(charge), launch: charge?.launch, name: u.name || u.companyName || 'Sem nome', plan,
         created: toDate(u.createdAt), activated: toDate(u.planActivatedAt),
-        source: a?.source || 'sem-origem', campaign: a?.campaign || null, medium: a?.medium || null,
+        source: a.source, campaign: a.campaign, medium: a.medium, converted: converted.has(u.id),
+        paymentChannel: acquisition(u.paymentAttribution ?? u.attribution).label,
       };
     });
 
     const paying = rows.filter((r) => r.plan !== null && r.plan !== 'free');
     const mrr = paying.reduce((s, r) => s + r.revenue, 0);
     const inPeriod = rows.filter((r) => !since || (r.created && r.created.getTime() >= since));
-    const convPaid = inPeriod.filter((r) => r.plan !== null && r.plan !== 'free');
+    const convPaid = inPeriod.filter((r) => r.converted);
 
     const byPlan = (['free', 'starter', 'gold', 'enterprise'] as const).map((p) => {
       const active = rows.filter(r => r.plan === p);
@@ -125,12 +129,13 @@ export default function AdminGrowthPage() {
         mrr: active.reduce((sum, r) => sum + r.revenue, 0) };
     });
 
-    const key = (r: (typeof rows)[number]) => (groupBy === 'campaign' ? `${r.source}${r.campaign ? ` · ${r.campaign}` : ''}` : r.source);
-    const map = new Map<string, { key: string; signups: number; paid: number; starter: number; gold: number; enterprise: number; mrr: number }>();
+    const key = (r: (typeof rows)[number]) => [r.source, groupBy === 'source' ? '' : r[groupBy]].filter(Boolean).join(' · ');
+    const map = new Map<string, { key: string; signups: number; converted: number; paid: number; starter: number; gold: number; enterprise: number; mrr: number }>();
     inPeriod.forEach((r) => {
       const k = key(r);
-      const e = map.get(k) || { key: k, signups: 0, paid: 0, starter: 0, gold: 0, enterprise: 0, mrr: 0 };
+      const e = map.get(k) || { key: k, signups: 0, converted: 0, paid: 0, starter: 0, gold: 0, enterprise: 0, mrr: 0 };
       e.signups += 1;
+      if (r.converted) e.converted += 1;
       if (r.plan !== null && r.plan !== 'free') { e.paid += 1; e.mrr += r.revenue; e[r.plan] += 1; }
       map.set(k, e);
     });
@@ -149,7 +154,7 @@ export default function AdminGrowthPage() {
     }
 
     const recentPaying = [...paying].sort((a, b) => (b.activated?.getTime() || 0) - (a.activated?.getTime() || 0)).slice(0, 10);
-    const tracked = rows.filter((r) => r.source !== 'sem-origem').length;
+    const tracked = inPeriod.filter((r) => r.source !== 'Sem origem').length;
     const cohort = users ? (users as any[]).filter((u) => { const d = toDate(u.createdAt); return !since || (d && d.getTime() >= since); }) : [];
     const activation = {
       signups: cohort.length,
@@ -159,7 +164,7 @@ export default function AdminGrowthPage() {
       firstFeedback: cohort.filter((u) => !!u.firstFeedbackAt || (u.testimonialsCount || 0) > 0).length,
     };
     return { activation, total: rows.length, mrr, paying: paying.length, inPeriod: inPeriod.length, convPaid: convPaid.length, byPlan, sources, daily, recentPaying, tracked };
-  }, [users, period, groupBy, charges]);
+  }, [users, period, groupBy, charges, history]);
 
   // ---------- funil de visitas (analytics próprio) ----------
   const funnel = useMemo(() => {
@@ -188,6 +193,8 @@ export default function AdminGrowthPage() {
   const [dest, setDest] = useState(DESTINATIONS[0].id);
   const [source, setSource] = useState('instagram');
   const [medium, setMedium] = useState('bio');
+  const [content, setContent] = useState('');
+  const [term, setTerm] = useState('');
   const [campaign, setCampaign] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -197,6 +204,8 @@ export default function AdminGrowthPage() {
     if (s) u.searchParams.set('utm_source', slugify(s));
     if (m) u.searchParams.set('utm_medium', slugify(m));
     if (c) u.searchParams.set('utm_campaign', slugify(c));
+    if (content) u.searchParams.set('utm_content', slugify(content));
+    if (term) u.searchParams.set('utm_term', slugify(term));
     return u.toString();
   };
   const link = buildLink(dest, source, medium, campaign);
@@ -252,10 +261,10 @@ export default function AdminGrowthPage() {
           {/* Origem */}
           <Card className="rounded-3xl md:rounded-[2rem] border-none shadow-sm lg:col-span-2">
             <CardHeader className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div><CardTitle className="text-base font-bold">De onde vêm os usuários</CardTitle><CardDescription className="text-xs">Cadastros do período e quantos já pagam.</CardDescription></div>
+              <div><CardTitle className="text-base font-bold">De onde vêm os usuários</CardTitle><CardDescription className="text-xs">Contas criadas no período. A conversão considera quem já pagou ao menos uma vez no histórico, mesmo após cancelamento. Planos ativos e MRR refletem a situação atual.</CardDescription></div>
               <div className="flex gap-1 bg-muted rounded-lg p-0.5 shrink-0 self-start">
-                {(['source', 'campaign'] as const).map((g) => (
-                  <button key={g} type="button" onClick={() => setGroupBy(g)} className={cn('px-2.5 py-1 rounded-md text-[10px] font-black uppercase', groupBy === g ? 'bg-background shadow-sm text-primary' : 'text-muted-foreground')}>{g === 'source' ? 'Origem' : 'Campanha'}</button>
+                {(['source', 'medium', 'campaign'] as const).map((g) => (
+                  <button key={g} type="button" onClick={() => setGroupBy(g)} className={cn('px-2.5 py-1 rounded-md text-[10px] font-black uppercase', groupBy === g ? 'bg-background shadow-sm text-primary' : 'text-muted-foreground')}>{g === 'source' ? 'Origem' : g === 'medium' ? 'Meio' : 'Campanha'}</button>
                 ))}
               </div>
             </CardHeader>
@@ -266,31 +275,32 @@ export default function AdminGrowthPage() {
                 {stats.sources.map((s) => (
                   <li key={s.key} className="rounded-2xl border bg-muted/20 p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-black capitalize break-words min-w-0">{s.key === 'sem-origem' ? 'Sem origem (antes do rastreio)' : s.key}</p>
+                      <p className="text-sm font-black capitalize break-words min-w-0">{s.key}</p>
                       <p className="text-sm font-black text-primary tabular-nums shrink-0">{brl(s.mrr)}</p>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{s.signups}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Cadastros</p></div>
-                      <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{s.paid}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Pagantes</p></div>
-                      <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{pct(s.paid, s.signups)}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Conversão</p></div>
+                      <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{history ? s.converted : '—'}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Já pagaram</p></div>
+                      <div className="rounded-xl bg-background p-2"><p className="text-base font-black tabular-nums">{history ? pct(s.converted, s.signups) : '—'}</p><p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Conversão</p></div>
                     </div>
-                    {s.paid > 0 && <p className="text-[10px] text-muted-foreground font-medium">{s.starter} Starter · {s.gold} Mensal · {s.enterprise} Anual</p>}
+                    {s.paid > 0 && <p className="text-[10px] text-muted-foreground font-medium">{s.paid} ativos · {s.starter} Starter · {s.gold} Mensal · {s.enterprise} Anual</p>}
                   </li>
                 ))}
               </ul>
               {/* Tablet/desktop: tabela */}
               <table className="hidden sm:table w-full text-sm">
                 <thead><tr className="text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b">
-                  <th className="py-2 pr-3">{groupBy === 'source' ? 'Origem' : 'Origem · campanha'}</th><th className="py-2 px-2 text-right">Cadastros</th><th className="py-2 px-2 text-right">Pagantes</th><th className="py-2 px-2 text-right">Conv.</th><th className="py-2 pl-2 text-right">MRR</th>
+                  <th className="py-2 pr-3">{groupBy === 'source' ? 'Origem' : groupBy === 'medium' ? 'Origem · meio' : 'Origem · campanha'}</th><th className="py-2 px-2 text-right">Cadastros</th><th className="py-2 px-2 text-right">Ativos</th><th className="py-2 px-2 text-right">Já pagaram</th><th className="py-2 px-2 text-right">Conv.</th><th className="py-2 pl-2 text-right">MRR</th>
                 </tr></thead>
                 <tbody>
-                  {stats.sources.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground text-xs">Nenhum cadastro no período.</td></tr>}
+                  {stats.sources.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs">Nenhum cadastro no período.</td></tr>}
                   {stats.sources.map((s) => (
                     <tr key={s.key} className="border-b last:border-0">
-                      <td className="py-2.5 pr-3 font-bold capitalize">{s.key === 'sem-origem' ? 'Sem origem (antes do rastreio)' : s.key}</td>
+                      <td className="py-2.5 pr-3 font-bold capitalize">{s.key}</td>
                       <td className="py-2.5 px-2 text-right tabular-nums">{s.signups}</td>
                       <td className="py-2.5 px-2 text-right tabular-nums">{s.paid}{s.paid > 0 && <span className="text-[10px] text-muted-foreground"> ({s.starter} Starter · {s.gold} Mensal · {s.enterprise} Anual)</span>}</td>
-                      <td className="py-2.5 px-2 text-right tabular-nums">{pct(s.paid, s.signups)}</td>
+                      <td className="py-2.5 px-2 text-right tabular-nums">{history ? s.converted : '—'}</td>
+                      <td className="py-2.5 px-2 text-right tabular-nums">{history ? pct(s.converted, s.signups) : '—'}</td>
                       <td className="py-2.5 pl-2 text-right font-black tabular-nums">{brl(s.mrr)}</td>
                     </tr>
                   ))}
@@ -434,6 +444,8 @@ export default function AdminGrowthPage() {
                 <Input value={source} onChange={(e) => setSource(e.target.value)} placeholder="origem" className="rounded-xl text-sm" aria-label="utm_source" />
                 <Input value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="meio" className="rounded-xl text-sm" aria-label="utm_medium" />
                 <Input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="campanha (opcional)" className="rounded-xl text-sm" aria-label="utm_campaign" />
+                <Input value={content} onChange={e => setContent(e.target.value)} placeholder="conteúdo (opcional)" className="rounded-xl text-sm" aria-label="utm_content" />
+                <Input value={term} onChange={e => setTerm(e.target.value)} placeholder="termo (opcional)" className="rounded-xl text-sm" aria-label="utm_term" />
               </div>
               <div className="rounded-2xl bg-muted/50 border p-3 space-y-2">
                 <p className="text-[11px] sm:text-xs font-mono break-all leading-relaxed">{link}</p>
@@ -450,7 +462,7 @@ export default function AdminGrowthPage() {
                 <ul className="divide-y">
                   {stats.recentPaying.map((r) => (
                     <li key={r.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0"><p className="text-sm font-bold truncate">{r.name}</p><p className="text-[11px] text-muted-foreground capitalize">{r.source === 'sem-origem' ? 'sem origem' : r.source}{r.activated ? ` · ${r.activated.toLocaleDateString('pt-BR')}` : ''}</p></div>
+                      <div className="min-w-0"><p className="text-sm font-bold truncate">{r.name}</p><p className="text-[11px] text-muted-foreground capitalize">{r.paymentChannel}{r.activated ? ` · ${r.activated.toLocaleDateString('pt-BR')}` : ''}</p></div>
                       <span className="text-[10px] font-black uppercase tracking-widest rounded-full bg-primary/10 text-primary px-2.5 py-1 shrink-0">{PLAN_LABEL[r.plan ?? 'free']}</span>
                     </li>
                   ))}
