@@ -13,6 +13,7 @@ import { PainelHeader } from '@/components/painel-header';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { qrGrowth } from '@/lib/qr-growth';
 import { acquisition, convertedUsers } from '@/lib/acquisition';
 import { SITE_URL } from '@/lib/site';
 import { useBilling } from '@/hooks/use-billing';
@@ -41,6 +42,7 @@ const PERIODS = [
 
 const DESTINATIONS = [
   { id: 'home', label: 'Página inicial', path: '/' },
+  { id: 'qr', label: 'Gerador de QR Code', path: '/gerador-qr-code-google' },
   { id: 'pricing', label: 'Todos os planos', path: '/pricing' },
   { id: 'starter', label: 'Plano Starter', path: '/pricing?plan=starter' },
   { id: 'gold', label: 'Plano Mensal', path: '/pricing?plan=gold' },
@@ -49,6 +51,7 @@ const DESTINATIONS = [
 ];
 
 const CHANNELS = [
+  { label: 'Google Ads · Pesquisa', source: 'google', medium: 'cpc' },
   { label: 'Instagram · Direct', source: 'instagram', medium: 'direct' },
   { label: 'Instagram · Bio', source: 'instagram', medium: 'bio' },
   { label: 'Instagram · Stories', source: 'instagram', medium: 'story' },
@@ -71,7 +74,7 @@ export default function AdminGrowthPage() {
 
   const usersQuery = useMemo(() => (db && user && isAdmin ? query(collection(db, 'users'), where('isAdmin', '==', false)) : null), [db, user, isAdmin]);
   const { data: rawUsers, loading } = useCollection(usersQuery);
-  const { charges, history, error: billingError } = useBilling(db, !!user && isAdmin, rawUsers);
+  const { charges, history, index, error: billingError } = useBilling(db, !!user && isAdmin, rawUsers);
   // Marcos do funil ficam na empresa; juntamos às pessoas (vale se QUALQUER empresa dela chegou lá).
   const bizQuery = useMemo(() => (db && user && isAdmin ? collection(db, 'businesses') : null), [db, user, isAdmin]);
   const { data: bizList } = useCollection(bizQuery);
@@ -98,6 +101,13 @@ export default function AdminGrowthPage() {
 
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['id']>('30');
   const [groupBy, setGroupBy] = useState<'source' | 'medium' | 'campaign'>('source');
+
+  const qr = useMemo(() => {
+    if (!index || !history || !analyticsDocs || !users) return null;
+    const days = PERIODS.find(p => p.id === period)?.days || 0;
+    const from = days ? new Date(Date.now() - (days-1)*86400000).toLocaleDateString('en-CA', {timeZone:'America/Fortaleza'}) : '';
+    return qrGrowth(analyticsDocs as any[], users, history, index.charge, from, toDate);
+  }, [index,history,analyticsDocs,users,period]);
 
   // ---------- métricas ----------
   const stats = useMemo(() => {
@@ -256,6 +266,41 @@ export default function AdminGrowthPage() {
             </Card>
           ))}
         </div>
+
+        <Card className="rounded-3xl border-none shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base font-bold">Aquisição pelo gerador de QR Code</CardTitle>
+            <CardDescription>Atividade no período. Cada navegador conta uma vez por evento por dia. Baixar registra o clique, sem confirmar a gravação do arquivo.</CardDescription>
+          </CardHeader>
+          {qr ? <CardContent className="space-y-5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {qr.activity.map(item => <div key={item.key} className="rounded-xl bg-muted/50 p-3">
+                <p className="text-xs font-semibold">{item.label}</p>
+                <strong className="text-xl tabular-nums">{item.total}</strong>
+                <p className="text-xs text-muted-foreground">{item.uniq} únicos diários somados</p>
+              </div>)}
+            </div>
+            <p className="text-xs text-muted-foreground">Contas criadas no período após visitar o gerador. A primeira compra aprovada conta uma vez por conta, mesmo se paga depois do período ou posteriormente cancelada. Receita bruta antes de taxas e estornos.</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                ['Cadastros',qr.accounts.length],['Assinaram',qr.buyers],
+                ['Cadastro → compra',pct(qr.buyers,qr.accounts.length)],['Primeiras compras',brl(qr.gross)],
+              ].map(([label,n])=><div key={label} className="rounded-xl bg-primary/5 p-3">
+                <p className="text-xs">{label}</p><strong className="text-lg text-primary">{n}</strong></div>)}
+            </div>
+            {qr.missing>0 && <p className="text-xs">{qr.missing} compra(s) sem valor conhecido fora da soma.</p>}
+            {qr.buyers>0 && <p className="text-sm">{Array.from(qr.plans, ([plan,n]) => (PLAN_LABEL[plan as keyof typeof PLAN_LABEL] || 'Plano desconhecido') + ' · ' + n).join(' / ')}</p>}
+            <p className="text-sm">{qr.afterDownload} assinaram após clicar em baixar no período. Proporção sobre os cliques únicos diários do período (estimativa) {pct(qr.afterDownload,qr.activity.find(e=>e.key==='qr_download')?.uniq || 0)}. Considera o primeiro clique antes do cadastro. Não mede leituras do código.</p>
+            {qr.accounts.length>0 && <details>
+              <summary className="cursor-pointer text-sm font-bold">Contas, campanhas e planos</summary>
+              <ul className="mt-2 divide-y max-h-80 overflow-auto">{qr.accounts.map(a=><li key={a.id} className="py-3 text-xs break-words">
+                <strong>{a.name} · {a.created.toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'})}</strong>
+                <p className="text-muted-foreground">{a.channel}</p>
+                {a.purchase ? [a.purchase.plan ? PLAN_LABEL[a.purchase.plan] : 'Plano não identificado',a.purchase.cents===null?'Valor indisponível':brl(a.purchase.cents/100)].join(' · ') : 'Sem compra confirmada'}
+              </li>)}</ul>
+            </details>}
+          </CardContent> : <CardContent>Dados do gerador indisponíveis ou carregando.</CardContent>}
+        </Card>
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Origem */}
