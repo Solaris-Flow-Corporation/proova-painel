@@ -1,5 +1,6 @@
 'use client';
 
+import { QrSimulator } from '@/components/qr-simulator';
 import { notFound } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -273,6 +274,7 @@ export default function AdminGrowthPage() {
             <CardDescription>Atividade no período. Cada navegador conta uma vez por evento por dia. Baixar registra o clique, sem confirmar a gravação do arquivo.</CardDescription>
           </CardHeader>
           {qr ? <CardContent className="space-y-5">
+            <QrSimulator key={period} accounts={qr.accounts} />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {qr.activity.map(item => <div key={item.key} className="rounded-xl bg-muted/50 p-3">
                 <p className="text-xs font-semibold">{item.label}</p>

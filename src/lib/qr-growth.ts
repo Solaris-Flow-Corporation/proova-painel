@@ -68,6 +68,7 @@ export function qrGrowth(
       return [
         {
           id: u.id,
+          attribution: u.attribution,
           name: u.name || u.companyName || "Sem nome",
           created,
           channel: a.label,
