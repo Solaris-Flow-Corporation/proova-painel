@@ -16,8 +16,14 @@ export function acquisition(value: unknown) {
   const source = labels.get(raw) || raw || 'Sem origem';
   const medium = field(a.medium);
   const campaign = field(a.campaign);
-  const details = [medium, campaign, field(a.content), field(a.term)].filter(Boolean).join(' · ');
-  return { source, medium, campaign, details, label: [source, details].filter(Boolean).join(' · ') };
+  const q = a.qr as Record<string, unknown> | undefined;
+  const qr = q && typeof q === 'object' ? { generated:q.generated===true, downloaded:q.downloaded===true, downloadDay:field(q.downloadDay) } : null;
+  const tool = qr ? [
+    a.landing === '/gerador-qr-code-google' ? 'Entrada pelo gerador' : 'Visitou o gerador',
+    qr.generated ? 'Gerou QR' : '', qr.downloaded ? 'Clicou em baixar' : '',
+  ].filter(Boolean).join(' · ') : '';
+  const details = [tool, medium, campaign, field(a.content), field(a.term)].filter(Boolean).join(' · ');
+  return { qr, source, medium, campaign, details, label: [source, details].filter(Boolean).join(' · ') };
 }
 
 // A coorte conta pessoas que já converteram, inclusive após o cancelamento.
