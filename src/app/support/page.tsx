@@ -1,5 +1,7 @@
 'use client';
 
+import { activeTickets } from '@/lib/support-ticket';
+
 import { notFound } from 'next/navigation';
 import { useState, useMemo } from 'react';
 import Image from 'next/image';
@@ -36,12 +38,12 @@ export default function AdminSupportPage() {
   const [closingId, setClosingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  const handleClose = async (e: React.MouseEvent, userId: string) => {
+  const handleClose = async (e: React.MouseEvent, userId: string, ticketId: string) => {
     e.stopPropagation();
     if (!db) return;
-    if (confirmId !== userId) { setConfirmId(userId); setTimeout(() => setConfirmId((c) => (c === userId ? null : c)), 4000); return; }
+    if (confirmId !== ticketId) { setConfirmId(ticketId); setTimeout(() => setConfirmId((c) => (c === ticketId ? null : c)), 4000); return; }
     setClosingId(userId);
-    try { await closeSupportTicket(db, userId); toast({ title: 'Atendimento concluído' }); }
+    try { await closeSupportTicket(db, userId, ticketId); toast({ title: 'Atendimento concluído' }); }
     catch { toast({ variant: 'destructive', title: 'Erro ao concluir' }); }
     finally { setClosingId(null); setConfirmId(null); }
   };
@@ -55,9 +57,10 @@ export default function AdminSupportPage() {
 
   const filteredTickets = useMemo(() => {
     if (!ticketsList) return [];
-    if (!searchTerm.trim()) return ticketsList;
+    const open = activeTickets(ticketsList as any[]);
+    if (!searchTerm.trim()) return open;
     const term = searchTerm.toLowerCase();
-    return ticketsList.filter((t: any) => 
+    return open.filter((t: any) =>
       t.userName?.toLowerCase().includes(term) || 
       t.userId?.toLowerCase().includes(term)
     );
@@ -155,10 +158,10 @@ export default function AdminSupportPage() {
                       <Button className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-2 bg-foreground text-background hover:opacity-90">
                          <MessageSquare className="w-3.5 h-3.5" /> Assumir Chat
                       </Button>
-                      <Button type="button" variant="outline" disabled={closingId === ticket.userId} onClick={(e) => handleClose(e, ticket.userId)}
-                        className={cn('h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-1.5', confirmId === ticket.userId ? 'bg-green-600 text-white border-green-600 hover:bg-green-700 hover:text-white' : 'text-green-700 border-green-600/30 hover:bg-green-600/10')}>
+                      <Button type="button" variant="outline" disabled={closingId === ticket.userId} onClick={(e) => handleClose(e, ticket.userId, ticket.id)}
+                        className={cn('h-11 rounded-xl font-black uppercase tracking-widest text-[9px] gap-1.5', confirmId === ticket.id ? 'bg-green-600 text-white border-green-600 hover:bg-green-700 hover:text-white' : 'text-green-700 border-green-600/30 hover:bg-green-600/10')}>
                         {closingId === ticket.userId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                        {confirmId === ticket.userId ? 'Confirmar?' : 'Concluir'}
+                        {confirmId === ticket.id ? 'Confirmar?' : 'Concluir'}
                       </Button>
                     </div>
                   </CardContent>
